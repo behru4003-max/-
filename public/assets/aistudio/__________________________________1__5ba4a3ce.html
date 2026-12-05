@@ -1,0 +1,2802 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ракета: За пределы Мегагалактики</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background-color: #050714;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        h1, h2, h3, .font-display {
+            font-family: 'Montserrat', sans-serif;
+        }
+        #gameCanvas {
+            display: block;
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            touch-action: none;
+        }
+        button {
+            cursor: pointer;
+            pointer-events: auto;
+            touch-action: manipulation;
+        }
+        .glass-panel {
+            background: rgba(10, 16, 32, 0.84);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+        .pulse-btn {
+            animation: pulseGlow 2.2s infinite;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 14px rgba(56, 189, 248, 0.45); }
+            50% { box-shadow: 0 0 26px rgba(168, 85, 247, 0.85); }
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+        }
+        .animate-float {
+            animation: floatSlow 2.3s ease-in-out infinite;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="text-white">
+
+    <!-- 1. Игровой холст (z-index: 1) -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Верхняя космическая надпись (z-index: 60) -->
+    <div class="fixed top-1.5 sm:top-2 left-0 right-0 z-[60] pointer-events-none flex justify-center px-2">
+        <div class="bg-slate-950/90 backdrop-blur-md border border-amber-300/60 rounded-full px-4 sm:px-7 py-1 shadow-[0_0_24px_rgba(251,191,36,0.5),0_0_14px_rgba(56,189,248,0.4)] max-w-full">
+            <span class="font-display font-black text-xs sm:text-sm tracking-wider bg-gradient-to-r from-amber-200 via-yellow-300 to-sky-300 bg-clip-text text-transparent drop-shadow-[0_1px_8px_rgba(251,191,36,0.55)] block text-center truncate">
+                легендарный некруз 11а
+            </span>
+        </div>
+    </div>
+
+    <!-- 2. Верхняя панель HUD (z-index: 50) -->
+    <header class="fixed top-9 sm:top-11 left-0 right-0 z-50 px-3 pb-2 sm:px-4 pointer-events-none flex justify-between items-start gap-2">
+        <!-- Алмазы и Рекорд -->
+        <div class="flex flex-col gap-1.5 pointer-events-none">
+            <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+                <span class="text-xl sm:text-2xl">💎</span>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-sky-300 font-bold">Алмазы</div>
+                    <div id="diamondCount" class="font-display font-black text-lg sm:text-xl leading-none text-white">0</div>
+                </div>
+            </div>
+            <div class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-1.5">
+                <span class="text-xs sm:text-sm">🏆</span>
+                <div class="text-[11px] sm:text-xs text-slate-300">
+                    Рекорд: <span id="maxHeightDisplay" class="font-bold text-amber-300">0 м</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Текущая зона, Высота, Скорость и Прогресс -->
+        <div class="glass-panel rounded-2xl px-3.5 sm:px-5 py-2 text-center flex-1 max-w-xs sm:max-w-sm mx-auto pointer-events-none">
+            <div id="zoneBadge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-extrabold uppercase tracking-wider bg-sky-500/30 text-sky-200 border border-sky-400/30 mb-1">
+                Земля и Стратосфера
+            </div>
+            <div id="currentHeightDisplay" class="font-display font-black text-xl sm:text-3xl tracking-tight text-white">
+                0 м
+            </div>
+            <div class="flex justify-center items-center gap-3 mt-1 text-xs text-slate-300">
+                <span>⚡ <strong id="speedDisplay" class="text-emerald-400">0 км/с</strong></span>
+                <span>🔥 <strong id="cpsDisplay" class="text-amber-400">0 кл/с</strong></span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800/90 rounded-full overflow-hidden mt-1.5">
+                <div id="zoneProgress" class="h-full bg-gradient-to-r from-sky-400 via-indigo-400 to-fuchsia-400 transition-all duration-150" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- Звук и Возврат на старт -->
+        <div class="flex flex-col gap-1.5 items-end pointer-events-none">
+            <button type="button" id="soundToggleBtn" class="glass-panel w-11 h-11 rounded-2xl flex items-center justify-center text-xl hover:bg-white/15 active:scale-90 transition" title="Звук">
+                🔊
+            </button>
+            <button type="button" id="landBtn" class="glass-panel px-3 py-2 rounded-xl text-xs font-bold text-rose-300 hover:bg-rose-500/25 active:scale-90 transition hidden" title="Вернуться на площадку">
+                🛬 На старт
+            </button>
+        </div>
+    </header>
+
+    <!-- 3. Всплывающий баннер рубежей -->
+    <div id="bannerToast" class="fixed top-36 sm:top-40 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 transition-all duration-500 transform -translate-y-4 w-[92%] max-w-md">
+        <div class="glass-panel border-amber-400/50 rounded-2xl px-5 py-3 text-center shadow-2xl">
+            <div class="text-[11px] uppercase tracking-widest text-amber-300 font-bold" id="bannerSub">НОВЫЙ РУБЕЖ!</div>
+            <div class="font-display font-black text-base sm:text-xl text-white mt-0.5" id="bannerTitle">Открытый Космос</div>
+        </div>
+    </div>
+
+    <!-- 4. Стартовая подсказка -->
+    <div id="tapHint" class="fixed bottom-28 left-1/2 -translate-x-1/2 z-40 pointer-events-none text-center transition-opacity duration-300 w-[92%] max-w-md">
+        <div class="animate-float glass-panel rounded-full px-4 py-2 border-sky-400/40 inline-block">
+            <span class="text-xs sm:text-sm font-extrabold text-sky-200 tracking-wide">👆 ЖМИ БЫСТРЕЕ ДЛЯ ВЗЛЁТА • ВОДИ ВЛЕВО-ВПРАВО!</span>
+        </div>
+    </div>
+
+    <!-- 5. Нижняя панель управления (z-index: 50) -->
+    <footer class="fixed bottom-0 left-0 right-0 z-50 p-3 sm:p-4 pointer-events-none flex justify-between items-end gap-2 sm:gap-3">
+        <!-- Карточка активной ракеты -->
+        <button type="button" id="quickRocketCard" class="glass-panel rounded-2xl px-3 py-2.5 flex items-center gap-2 text-left hover:bg-white/10 active:scale-95 transition max-w-[33%] sm:max-w-xs">
+            <div id="activeRocketIcon" class="text-2xl shrink-0">🚀</div>
+            <div class="truncate">
+                <div class="text-[9px] sm:text-[10px] text-slate-400 uppercase font-bold">Корабль</div>
+                <div id="activeRocketName" class="font-display font-bold text-xs sm:text-sm text-white truncate">Малютка</div>
+            </div>
+        </button>
+
+        <!-- Главная кнопка тяги -->
+        <button type="button" id="boostActionBtn" class="bg-gradient-to-t from-orange-600 via-amber-500 to-yellow-400 text-slate-950 font-display font-black text-sm sm:text-base px-5 sm:px-8 py-3.5 rounded-2xl shadow-lg shadow-amber-500/30 border-2 border-yellow-200/70 active:scale-90 transition flex items-center justify-center gap-1.5 shrink-0">
+            <span class="text-lg">🔥</span>
+            <span>ПУСК!</span>
+        </button>
+
+        <!-- Кнопка открытия Ангара -->
+        <button type="button" id="openHangarBtn" class="pulse-btn bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-600 hover:from-sky-400 hover:to-purple-500 text-white font-display font-extrabold text-xs sm:text-sm px-3.5 sm:px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-1.5 active:scale-95 transition shrink-0">
+            <span>🛸 АНГАР</span>
+            <span id="hangarBadge" class="hidden bg-amber-400 text-slate-950 text-xs font-black px-1.5 py-0.5 rounded-full">!</span>
+        </button>
+    </footer>
+
+    <!-- 6. Модальное окно Ангара и Улучшений (z-index: 100) -->
+    <div id="hangarModal" style="display: none;" class="fixed inset-0 z-[100] bg-slate-950/85 backdrop-blur-md items-center justify-center p-3 sm:p-6">
+        <div class="glass-panel w-full max-w-2xl max-h-[88vh] rounded-3xl flex flex-col overflow-hidden border-white/25 shadow-2xl">
+            <!-- Шапка Ангара -->
+            <div class="p-4 sm:p-5 border-b border-white/15 flex justify-between items-center bg-slate-900/95 shrink-0">
+                <div>
+                    <h2 class="font-display font-black text-lg sm:text-2xl text-white">🛸 Космический Ангар</h2>
+                    <p class="text-xs text-slate-300 mt-0.5">Покупай мощные ракеты и лети за пределы Мегагалактики!</p>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-slate-800 px-3 py-1.5 rounded-xl border border-sky-400/40 flex items-center gap-1.5">
+                        <span>💎</span>
+                        <span id="modalDiamondCount" class="font-display font-bold text-sky-300 text-sm sm:text-base">0</span>
+                    </div>
+                    <button type="button" id="closeHangarBtn" class="w-10 h-10 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/40 text-white flex items-center justify-center text-lg font-black active:scale-90 transition" aria-label="Закрыть">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- Содержимое Ангара -->
+            <div id="hangarScrollBody" class="p-4 sm:p-5 overflow-y-auto no-scrollbar space-y-6 flex-1">
+                <!-- Улучшения -->
+                <div>
+                    <h3 class="font-display font-extrabold text-xs sm:text-sm uppercase tracking-wider text-amber-300 mb-3">
+                        ⚡ Улучшения систем
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Магнит алмазов -->
+                        <div class="bg-slate-900/90 border border-white/15 rounded-2xl p-3.5 flex flex-col justify-between gap-3">
+                            <div class="flex items-start gap-3">
+                                <div class="w-11 h-11 rounded-xl bg-pink-500/20 border border-pink-400/30 flex items-center justify-center text-2xl shrink-0">🧲</div>
+                                <div>
+                                    <div class="font-display font-bold text-white text-sm">
+                                        Магнит алмазов <span id="magnetLvl" class="text-pink-400 text-xs ml-1">Ур. 1</span>
+                                    </div>
+                                    <p class="text-xs text-slate-400 mt-0.5">Притягивает алмазы в космосе с большего расстояния.</p>
+                                </div>
+                            </div>
+                            <button type="button" id="buyMagnetBtn" data-action="upgrade-magnet" class="w-full py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm bg-pink-600 hover:bg-pink-500 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition flex items-center justify-center gap-1.5">
+                                <span>Улучшить за</span>
+                                <span id="magnetCost">50</span> 💎
+                            </button>
+                        </div>
+
+                        <!-- Турбо-инжектор -->
+                        <div class="bg-slate-900/90 border border-white/15 rounded-2xl p-3.5 flex flex-col justify-between gap-3">
+                            <div class="flex items-start gap-3">
+                                <div class="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-2xl shrink-0">🔥</div>
+                                <div>
+                                    <div class="font-display font-bold text-white text-sm">
+                                        Турбо-инжектор <span id="boosterLvl" class="text-amber-400 text-xs ml-1">Ур. 1</span>
+                                    </div>
+                                    <p class="text-xs text-slate-400 mt-0.5">Увеличивает силу каждого клика и ценность алмазов.</p>
+                                </div>
+                            </div>
+                            <button type="button" id="buyBoosterBtn" data-action="upgrade-turbo" class="w-full py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition flex items-center justify-center gap-1.5">
+                                <span>Улучшить за</span>
+                                <span id="boosterCost">75</span> 💎
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Флот Ракет -->
+                <div>
+                    <h3 class="font-display font-extrabold text-xs sm:text-sm uppercase tracking-wider text-sky-300 mb-3">
+                        🚀 Флот Ракет (от Малютки до Абсолюта)
+                    </h3>
+                    <div id="rocketsList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // =========================================================================
+            // 1. ОБЪЯВЛЕНИЕ DOM-ЭЛЕМЕНТОВ И МГНОВЕННАЯ ПРИВЯЗКА ВСЕХ КНОПОК
+            // =========================================================================
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+
+            const boostActionBtn = document.getElementById('boostActionBtn');
+            const openHangarBtn = document.getElementById('openHangarBtn');
+            const quickRocketCard = document.getElementById('quickRocketCard');
+            const closeHangarBtn = document.getElementById('closeHangarBtn');
+            const soundToggleBtn = document.getElementById('soundToggleBtn');
+            const landBtn = document.getElementById('landBtn');
+            const hangarModal = document.getElementById('hangarModal');
+
+            const diamondCountEl = document.getElementById('diamondCount');
+            const modalDiamondCountEl = document.getElementById('modalDiamondCount');
+            const maxHeightDisplayEl = document.getElementById('maxHeightDisplay');
+            const currentHeightDisplayEl = document.getElementById('currentHeightDisplay');
+            const speedDisplayEl = document.getElementById('speedDisplay');
+            const cpsDisplayEl = document.getElementById('cpsDisplay');
+            const zoneBadgeEl = document.getElementById('zoneBadge');
+            const zoneProgressEl = document.getElementById('zoneProgress');
+            const activeRocketIconEl = document.getElementById('activeRocketIcon');
+            const activeRocketNameEl = document.getElementById('activeRocketName');
+            const hangarBadgeEl = document.getElementById('hangarBadge');
+            const tapHintEl = document.getElementById('tapHint');
+            const bannerToastEl = document.getElementById('bannerToast');
+            const bannerSubEl = document.getElementById('bannerSub');
+            const bannerTitleEl = document.getElementById('bannerTitle');
+            const rocketsListEl = document.getElementById('rocketsList');
+
+            let width = Math.max(320, window.innerWidth || 320);
+            let height = Math.max(480, window.innerHeight || 480);
+
+            function isHangarOpen() {
+                return hangarModal.style.display === 'flex';
+            }
+
+            // Привязываем все кнопки САМЫМИ ПЕРВЫМИ до запуска аудио, хранилища и анимации
+            boostActionBtn.addEventListener('pointerdown', function (e) {
+                e.stopPropagation();
+                triggerThrust(state.rocketX, height * 0.62, false);
+            });
+            boostActionBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (e.detail === 0) {
+                    triggerThrust(state.rocketX, height * 0.62, false);
+                }
+            });
+
+            openHangarBtn.addEventListener('click', function () {
+                openHangar();
+            });
+
+            quickRocketCard.addEventListener('click', function () {
+                openHangar();
+            });
+
+            closeHangarBtn.addEventListener('click', function () {
+                closeHangar();
+            });
+
+            soundToggleBtn.addEventListener('click', function () {
+                sound.enabled = !sound.enabled;
+                if (sound.enabled) {
+                    sound.ensureContext();
+                }
+                soundToggleBtn.textContent = sound.enabled ? '🔊' : '🔇';
+            });
+
+            landBtn.addEventListener('click', function () {
+                state.altitude = 0;
+                state.velocity = 0;
+                state.wasAirborne = false;
+                state.currentZoneIndex = 0;
+                state.passedBlackHoleUp = false;
+                state.passedPortal51kUp = false;
+                state.reachedSkyCitiesUp = false;
+                state.targetRocketX = width * 0.5;
+                tapHintEl.style.opacity = '1';
+                showBanner('ВОЗВРАЩЕНИЕ НА БАЗУ', 'Готовы к новому рекордному старту!');
+                updateHUD();
+            });
+
+            hangarModal.addEventListener('click', function (e) {
+                if (e.target === hangarModal) {
+                    closeHangar();
+                    return;
+                }
+                const btn = e.target.closest('button[data-action]');
+                if (!btn || btn.disabled) return;
+
+                const action = btn.getAttribute('data-action');
+                if (action === 'upgrade-magnet') {
+                    const cost = getMagnetCost();
+                    if (state.diamonds >= cost) {
+                        state.diamonds -= cost;
+                        state.magnetLevel++;
+                        sound.playPurchase();
+                        saveGame();
+                        updateHangarUI();
+                        updateHUD();
+                    }
+                } else if (action === 'upgrade-turbo') {
+                    const cost = getBoosterCost();
+                    if (state.diamonds >= cost) {
+                        state.diamonds -= cost;
+                        state.boosterLevel++;
+                        sound.playPurchase();
+                        saveGame();
+                        updateHangarUI();
+                        updateHUD();
+                    }
+                } else if (action === 'select-rocket') {
+                    const rId = Number(btn.getAttribute('data-rocket-id'));
+                    if (ROCKETS[rId]) {
+                        state.currentRocketId = rId;
+                        sound.playPurchase();
+                        saveGame();
+                        updateHangarUI();
+                        updateHUD();
+                        closeHangar();
+                    }
+                } else if (action === 'buy-rocket') {
+                    const rId = Number(btn.getAttribute('data-rocket-id'));
+                    const r = ROCKETS[rId];
+                    if (r && state.diamonds >= r.cost) {
+                        state.diamonds -= r.cost;
+                        if (!state.unlockedRockets.includes(r.id)) {
+                            state.unlockedRockets.push(r.id);
+                        }
+                        state.currentRocketId = r.id;
+                        state.autoBoostTimer = 2.6;
+                        sound.playPurchase();
+                        saveGame();
+                        updateHangarUI();
+                        updateHUD();
+                        closeHangar();
+                        showBanner('КУПЛЕНА: ' + r.name.toUpperCase() + '!', 'Включён гипер-форсаж!');
+                    }
+                }
+            });
+
+            // =========================================================================
+            // 2. ДАННЫЕ ЗОН И 6 УНИКАЛЬНЫХ РАКЕТ
+            // =========================================================================
+            const ZONES = [
+                {
+                    name: 'Земля и Стратосфера',
+                    minAlt: 0,
+                    maxAlt: 500,
+                    skyTop: '#0c4a6e',
+                    skyBottom: '#38bdf8',
+                    starAlpha: 0.15,
+                    diamondMult: 1,
+                    objects: ['☁️', '🎈', '🛰️', '🦅']
+                },
+                {
+                    name: 'Открытый Космос',
+                    minAlt: 500,
+                    maxAlt: 3500,
+                    skyTop: '#020617',
+                    skyBottom: '#0f172a',
+                    starAlpha: 0.85,
+                    diamondMult: 2,
+                    objects: ['🛰️', '☄️', '🌑', '✨']
+                },
+                {
+                    name: 'Солнечная Система и Млечный Путь',
+                    minAlt: 3500,
+                    maxAlt: 10000,
+                    skyTop: '#090d16',
+                    skyBottom: '#1e1b4b',
+                    starAlpha: 0.95,
+                    diamondMult: 5,
+                    objects: ['🪐', '☀️', '☄️', '🌟']
+                },
+                {
+                    name: 'Голубая Галактика (10 000+ км)',
+                    minAlt: 10000,
+                    maxAlt: 11000,
+                    skyTop: '#021536',
+                    skyBottom: '#0369a1',
+                    starAlpha: 1.0,
+                    diamondMult: 15,
+                    objects: ['🌌', '💠', '✨', '💫']
+                },
+                {
+                    name: 'Зелёное Измерение Пришельцев',
+                    minAlt: 11000,
+                    maxAlt: 50000,
+                    skyTop: '#022c22',
+                    skyBottom: '#15803d',
+                    starAlpha: 1.0,
+                    diamondMult: 45,
+                    objects: ['👽', '🛸', '🦠', '❇️']
+                },
+                {
+                    name: 'Астральный Портал (50 000 км)',
+                    minAlt: 50000,
+                    maxAlt: 51000,
+                    skyTop: '#09090b',
+                    skyBottom: '#831843',
+                    starAlpha: 1.0,
+                    diamondMult: 110,
+                    objects: ['🌀', '🔮', '✨', '👁️']
+                },
+                {
+                    name: 'Розово-Чёрно-Белый Мир Монстров',
+                    minAlt: 51000,
+                    maxAlt: 10000000,
+                    skyTop: '#050505',
+                    skyBottom: '#be185d',
+                    starAlpha: 1.0,
+                    diamondMult: 260,
+                    objects: ['👻', '👹', '💀', '🩷']
+                },
+                {
+                    name: 'Небесные Города на Облаках (10+ млн км)',
+                    minAlt: 10000000,
+                    maxAlt: 1000000000,
+                    skyTop: '#0369a1',
+                    skyBottom: '#bae6fd',
+                    starAlpha: 0.45,
+                    diamondMult: 1800,
+                    objects: ['☁️', '🏙️', '🕊️', '✨']
+                },
+                {
+                    name: 'Мегагалактика и Бесконечность',
+                    minAlt: 1000000000,
+                    maxAlt: Infinity,
+                    skyTop: '#000000',
+                    skyBottom: '#db2777',
+                    starAlpha: 1.0,
+                    diamondMult: 6500,
+                    objects: ['👑', '💎', '🏙️', '🌌']
+                }
+            ];
+
+            const ROCKETS = [
+                {
+                    id: 0,
+                    name: 'Малютка',
+                    tag: 'Самая маленькая',
+                    desc: 'Компактная ракета. Быстрыми нажатиями уверенно уходит на орбиту!',
+                    cost: 0,
+                    power: 3.8,
+                    maxSpeed: 500,
+                    scale: 0.72,
+                    bodyColor: '#f8fafc',
+                    accentColor: '#ef4444',
+                    flameColor: ['#f97316', '#facc15'],
+                    boosters: 0,
+                    icon: '🚀'
+                },
+                {
+                    id: 1,
+                    name: 'Стрела',
+                    tag: 'Лёгкий перехватчик',
+                    desc: 'Обтекаемый синий корпус для быстрого выхода к поясу планет.',
+                    cost: 50,
+                    power: 12,
+                    maxSpeed: 1400,
+                    scale: 0.9,
+                    bodyColor: '#38bdf8',
+                    accentColor: '#0284c7',
+                    flameColor: ['#38bdf8', '#e0f2fe'],
+                    boosters: 0,
+                    icon: '🛸'
+                },
+                {
+                    id: 2,
+                    name: 'Титан-X',
+                    tag: 'Тяжёлый ускоритель',
+                    desc: 'Мощные боковые ускорители легко доносят до Голубой Галактики (10 000 км) и Чёрной Дыры!',
+                    cost: 200,
+                    power: 40,
+                    maxSpeed: 3800,
+                    scale: 1.12,
+                    bodyColor: '#fb923c',
+                    accentColor: '#ea580c',
+                    flameColor: ['#fb923c', '#fef08a'],
+                    boosters: 2,
+                    icon: '🛰️'
+                },
+                {
+                    id: 3,
+                    name: 'Галактический Крейсер',
+                    tag: 'Фиолетовый звездолёт',
+                    desc: 'Плазменный двигатель для исследования Зелёного Измерения Пришельцев и Портала 50 000 км.',
+                    cost: 750,
+                    power: 140,
+                    maxSpeed: 14000,
+                    scale: 1.34,
+                    bodyColor: '#a855f7',
+                    accentColor: '#581c87',
+                    flameColor: ['#e879f9', '#f5d0fe'],
+                    boosters: 2,
+                    icon: '☄️'
+                },
+                {
+                    id: 4,
+                    name: 'Покоритель Мегагалактики',
+                    tag: 'Сверхтяжёлый дредноут',
+                    desc: 'Четыре реактора прорываются сквозь Портал 51 000 км к миру гоблинов и приближают Небесные Города!',
+                    cost: 2500,
+                    power: 950,
+                    maxSpeed: 120000,
+                    scale: 1.58,
+                    bodyColor: '#22d3ee',
+                    accentColor: '#eab308',
+                    flameColor: ['#38bdf8', '#fef08a'],
+                    boosters: 4,
+                    icon: '🔥'
+                },
+                {
+                    id: 5,
+                    name: 'Абсолют Бесконечности',
+                    tag: 'Самая большая и сильная',
+                    desc: 'Гигантский золотой космический ковчег. Легко доносит до Небесных Городов на Облаках (10 млн км) и выше!',
+                    cost: 10000,
+                    power: 18500,
+                    maxSpeed: 2400000,
+                    scale: 1.85,
+                    bodyColor: '#fbbf24',
+                    accentColor: '#ffffff',
+                    flameColor: ['#f472b6', '#38bdf8', '#fef08a'],
+                    boosters: 4,
+                    isUltimate: true,
+                    icon: '👑'
+                }
+            ];
+
+            // =========================================================================
+            // 3. ЗВУКОВОЙ ДВИЖОК (ПОЛНОСТЬЮ ЗАЩИЩЁННЫЙ WEB AUDIO API)
+            // =========================================================================
+            class SoundEngine {
+                constructor() {
+                    this.enabled = true;
+                    this.ctx = null;
+                }
+
+                ensureContext() {
+                    if (!this.enabled) return null;
+                    try {
+                        if (!this.ctx) {
+                            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                            if (AudioCtx) {
+                                this.ctx = new AudioCtx();
+                            }
+                        }
+                        if (this.ctx && this.ctx.state === 'suspended') {
+                            this.ctx.resume().catch(function () {});
+                        }
+                    } catch (e) {
+                        this.ctx = null;
+                    }
+                    return this.ctx;
+                }
+
+                playThrust(pitchBoost) {
+                    const ctx = this.ensureContext();
+                    if (!ctx) return;
+                    try {
+                        const now = ctx.currentTime;
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sawtooth';
+                        const freq = 95 + Math.min((pitchBoost || 0) * 24, 240);
+                        osc.frequency.setValueAtTime(freq, now);
+                        osc.frequency.exponentialRampToValueAtTime(42, now + 0.13);
+                        gain.gain.setValueAtTime(0.10, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.15);
+                    } catch (e) {}
+                }
+
+                playDiamond(type) {
+                    const ctx = this.ensureContext();
+                    if (!ctx) return;
+                    try {
+                        const now = ctx.currentTime;
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        const base = type === 'rainbow' ? 920 : (type === 'gold' ? 680 : 520);
+                        osc.frequency.setValueAtTime(base, now);
+                        osc.frequency.exponentialRampToValueAtTime(base * 1.8, now + 0.15);
+                        gain.gain.setValueAtTime(0.13, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.18);
+                    } catch (e) {}
+                }
+
+                playPurchase() {
+                    const ctx = this.ensureContext();
+                    if (!ctx) return;
+                    try {
+                        [523.25, 659.25, 783.99, 1046.5].forEach(function (freq, i) {
+                            const t = ctx.currentTime + i * 0.055;
+                            const osc = ctx.createOscillator();
+                            const gain = ctx.createGain();
+                            osc.type = 'triangle';
+                            osc.frequency.setValueAtTime(freq, t);
+                            gain.gain.setValueAtTime(0.13, t);
+                            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+                            osc.connect(gain);
+                            gain.connect(ctx.destination);
+                            osc.start(t);
+                            osc.stop(t + 0.23);
+                        });
+                    } catch (e) {}
+                }
+
+                playZoneUp() {
+                    const ctx = this.ensureContext();
+                    if (!ctx) return;
+                    try {
+                        [330, 440, 554.37, 659.25, 880].forEach(function (freq, i) {
+                            const t = ctx.currentTime + i * 0.07;
+                            const osc = ctx.createOscillator();
+                            const gain = ctx.createGain();
+                            osc.type = 'sine';
+                            osc.frequency.setValueAtTime(freq, t);
+                            gain.gain.setValueAtTime(0.14, t);
+                            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+                            osc.connect(gain);
+                            gain.connect(ctx.destination);
+                            osc.start(t);
+                            osc.stop(t + 0.4);
+                        });
+                    } catch (e) {}
+                }
+
+                playBlackHoleWarp() {
+                    const ctx = this.ensureContext();
+                    if (!ctx) return;
+                    try {
+                        const now = ctx.currentTime;
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(65, now);
+                        osc.frequency.exponentialRampToValueAtTime(620, now + 0.45);
+                        osc.frequency.exponentialRampToValueAtTime(110, now + 0.85);
+                        gain.gain.setValueAtTime(0.18, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.88);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.9);
+                    } catch (e) {}
+                }
+
+                playPortalWarp51k() {
+                    const ctx = this.ensureContext();
+                    if (!ctx) return;
+                    try {
+                        [220, 311.13, 466.16, 622.25, 932.33, 1244.5].forEach(function (f, i) {
+                            const t = ctx.currentTime + i * 0.06;
+                            const osc = ctx.createOscillator();
+                            const gain = ctx.createGain();
+                            osc.type = i % 2 === 0 ? 'sawtooth' : 'triangle';
+                            osc.frequency.setValueAtTime(f, t);
+                            gain.gain.setValueAtTime(0.13, t);
+                            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+                            osc.connect(gain);
+                            gain.connect(ctx.destination);
+                            osc.start(t);
+                            osc.stop(t + 0.36);
+                        });
+                    } catch (e) {}
+                }
+
+                playAlienGreet() {
+                    const ctx = this.ensureContext();
+                    if (!ctx) return;
+                    try {
+                        [587.33, 880, 739.99, 1174.66].forEach(function (f, i) {
+                            const t = ctx.currentTime + i * 0.05;
+                            const osc = ctx.createOscillator();
+                            const gain = ctx.createGain();
+                            osc.type = 'sine';
+                            osc.frequency.setValueAtTime(f, t);
+                            gain.gain.setValueAtTime(0.11, t);
+                            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+                            osc.connect(gain);
+                            gain.connect(ctx.destination);
+                            osc.start(t);
+                            osc.stop(t + 0.14);
+                        });
+                    } catch (e) {}
+                }
+
+                playMonsterRoar() {
+                    const ctx = this.ensureContext();
+                    if (!ctx) return;
+                    try {
+                        const now = ctx.currentTime;
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(125, now);
+                        osc.frequency.exponentialRampToValueAtTime(38, now + 0.34);
+                        gain.gain.setValueAtTime(0.15, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.38);
+                    } catch (e) {}
+                }
+
+                playSkyCityHarmony() {
+                    const ctx = this.ensureContext();
+                    if (!ctx) return;
+                    try {
+                        [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98].forEach(function (f, i) {
+                            const t = ctx.currentTime + i * 0.065;
+                            const osc = ctx.createOscillator();
+                            const gain = ctx.createGain();
+                            osc.type = 'sine';
+                            osc.frequency.setValueAtTime(f, t);
+                            gain.gain.setValueAtTime(0.12, t);
+                            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+                            osc.connect(gain);
+                            gain.connect(ctx.destination);
+                            osc.start(t);
+                            osc.stop(t + 0.4);
+                        });
+                    } catch (e) {}
+                }
+
+                playLanding(impact) {
+                    const ctx = this.ensureContext();
+                    if (!ctx) return;
+                    try {
+                        const now = ctx.currentTime;
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(Math.min(130, 65 + impact * 10), now);
+                        osc.frequency.exponentialRampToValueAtTime(24, now + 0.34);
+                        gain.gain.setValueAtTime(0.24, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.38);
+                    } catch (e) {}
+                }
+            }
+
+            const sound = new SoundEngine();
+
+            // =========================================================================
+            // 4. СОСТОЯНИЕ ИГРЫ И СОХРАНЕНИЯ
+            // =========================================================================
+            const state = {
+                diamonds: 0,
+                altitude: 0,
+                maxAltitude: 0,
+                velocity: 0,
+                currentRocketId: 0,
+                unlockedRockets: [0],
+                magnetLevel: 1,
+                boosterLevel: 1,
+                currentZoneIndex: 0,
+
+                rocketX: width * 0.5,
+                targetRocketX: width * 0.5,
+                isPointerDown: false,
+                lastPointerX: 0,
+                keysPressed: { left: false, right: false },
+
+                clickTimestamps: [],
+                cps: 0,
+                thrustBoost: 0,
+                cameraShake: 0,
+                rocketTilt: 0,
+                rocketSquash: 1,
+                autoBoostTimer: 0,
+                wasAirborne: false,
+
+                galaxyAngle: 0,
+                blackHoleAngle: 0,
+                portal50kAngle: 0,
+                portalFlashAlpha: 0,
+                portalFlashMode: 'green',
+                passedBlackHoleUp: false,
+                passedPortal51kUp: false,
+                reachedSkyCitiesUp: false
+            };
+
+            function loadGame() {
+                try {
+                    const raw = localStorage.getItem('rocketMegagalaxy_v4');
+                    if (!raw) return;
+                    const saved = JSON.parse(raw);
+                    if (saved && typeof saved === 'object') {
+                        state.diamonds = Math.max(0, Number(saved.diamonds) || 0);
+                        state.maxAltitude = Math.max(0, Number(saved.maxAltitude) || 0);
+                        const rId = Number(saved.currentRocketId) || 0;
+                        state.currentRocketId = ROCKETS[rId] ? rId : 0;
+                        state.unlockedRockets = Array.isArray(saved.unlockedRockets) && saved.unlockedRockets.length
+                            ? saved.unlockedRockets.filter(function (id) { return Boolean(ROCKETS[id]); })
+                            : [0];
+                        if (!state.unlockedRockets.includes(0)) state.unlockedRockets.unshift(0);
+                        state.magnetLevel = Math.max(1, Number(saved.magnetLevel) || 1);
+                        state.boosterLevel = Math.max(1, Number(saved.boosterLevel) || 1);
+                    }
+                } catch (e) {}
+            }
+
+            function saveGame() {
+                try {
+                    localStorage.setItem('rocketMegagalaxy_v4', JSON.stringify({
+                        diamonds: Math.floor(state.diamonds),
+                        maxAltitude: state.maxAltitude,
+                        currentRocketId: state.currentRocketId,
+                        unlockedRockets: state.unlockedRockets,
+                        magnetLevel: state.magnetLevel,
+                        boosterLevel: state.boosterLevel
+                    }));
+                } catch (e) {}
+            }
+
+            loadGame();
+
+            // =========================================================================
+            // 5. АДАПТАЦИЯ CANVAS И КРОССБРАУЗЕРНЫЙ ПОМОЩНИК ПРЯМОУГОЛЬНИКОВ
+            // =========================================================================
+            function resizeCanvas() {
+                const prevW = width;
+                width = Math.max(320, window.innerWidth || 320);
+                height = Math.max(480, window.innerHeight || 480);
+
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.floor(width * dpr);
+                canvas.height = Math.floor(height * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                const ratio = prevW > 0 ? state.rocketX / prevW : 0.5;
+                state.rocketX = Math.max(36, Math.min(width - 36, ratio * width));
+                state.targetRocketX = state.rocketX;
+            }
+
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            // Стандартный путь со скруглёнными углами (без roundRect)
+            function drawRoundedBoxPath(x, y, w, h, rTop, rBottom) {
+                const rt = Math.min(rTop, w * 0.5, h * 0.5);
+                const rb = Math.min(rBottom, w * 0.5, h * 0.5);
+                ctx.beginPath();
+                ctx.moveTo(x + rt, y);
+                ctx.lineTo(x + w - rt, y);
+                if (rt > 0) {
+                    ctx.quadraticCurveTo(x + w, y, x + w, y + rt);
+                }
+                ctx.lineTo(x + w, y + h - rb);
+                if (rb > 0) {
+                    ctx.quadraticCurveTo(x + w, y + h, x + w - rb, y + h);
+                }
+                ctx.lineTo(x + rb, y + h);
+                if (rb > 0) {
+                    ctx.quadraticCurveTo(x, y + h, x, y + h - rb);
+                }
+                ctx.lineTo(x, y + rt);
+                if (rt > 0) {
+                    ctx.quadraticCurveTo(x, y, x + rt, y);
+                }
+                ctx.closePath();
+            }
+
+            // =========================================================================
+            // 6. МАССИВЫ ОБЪЕКТОВ И ФОРМАТИРОВАНИЕ
+            // =========================================================================
+            const stars = [];
+            for (let i = 0; i < 125; i++) {
+                stars.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    size: Math.random() * 2.2 + 0.5,
+                    speedMult: Math.random() * 0.7 + 0.3,
+                    twinkle: Math.random() * Math.PI * 2
+                });
+            }
+
+            const diamonds = [];
+            const particles = [];
+            const floatingTexts = [];
+            const bgBodies = [];
+            const speedLines = [];
+            const alienShips = [];
+            const dimensionRifts = [];
+            const nightmareEntities = [];
+            const monochromeBlocks = [];
+            const cloudCities = [];
+            const skyRays = [];
+            for (let i = 0; i < 7; i++) {
+                skyRays.push({
+                    xRatio: 0.1 + i * 0.135,
+                    width: 45 + (i % 3) * 28,
+                    sway: Math.random() * Math.PI * 2
+                });
+            }
+
+            function formatNumber(num) {
+                if (!isFinite(num) || isNaN(num)) return '0';
+                if (num < 1000) return Math.floor(num).toString();
+                if (num < 1e6) return (num / 1e3).toFixed(1) + ' тыс.';
+                if (num < 1e9) return (num / 1e6).toFixed(2) + ' млн';
+                if (num < 1e12) return (num / 1e9).toFixed(2) + ' млрд';
+                if (num < 1e15) return (num / 1e12).toFixed(2) + ' трлн';
+                return num.toExponential(2);
+            }
+
+            function formatAltitude(altKm) {
+                if (altKm < 1) {
+                    return Math.floor(altKm * 1000) + ' м';
+                }
+                if (altKm < 1000000) {
+                    return Math.floor(altKm).toLocaleString('ru-RU') + ' км';
+                }
+                if (altKm < 9.461e12) {
+                    return formatNumber(altKm) + ' км';
+                }
+                const lightYears = altKm / 9.461e12;
+                if (lightYears < 3.26156e6) {
+                    return formatNumber(lightYears) + ' св. лет';
+                }
+                const megaparsecs = lightYears / 3.26156e6;
+                return formatNumber(megaparsecs) + ' Мпк';
+            }
+
+            // =========================================================================
+            // 7. ТЯГА И УПРАВЛЕНИЕ ПОЛЁТОМ
+            // =========================================================================
+            function triggerThrust(clientX, clientY, moveHorizontally) {
+                if (isHangarOpen()) return;
+
+                const now = performance.now();
+                state.clickTimestamps.push(now);
+                state.clickTimestamps = state.clickTimestamps.filter(function (t) { return now - t <= 1000; });
+                state.cps = state.clickTimestamps.length;
+
+                const rocket = ROCKETS[state.currentRocketId] || ROCKETS[0];
+                const turboMult = 1 + (state.boosterLevel - 1) * 0.45;
+                const cpsMult = 1 + Math.min(state.cps * 0.16, 2.8);
+
+                if (state.velocity < 0) {
+                    state.velocity *= 0.2;
+                }
+
+                const impulse = rocket.power * 5.2 * turboMult * cpsMult;
+                state.velocity = Math.min(state.velocity + impulse, rocket.maxSpeed * turboMult);
+                state.thrustBoost = 1.0;
+                state.rocketSquash = 0.85;
+                state.cameraShake = Math.min(4 + state.cps * 0.8, 16);
+
+                if (moveHorizontally && typeof clientX === 'number') {
+                    const margin = Math.max(38, 36 * rocket.scale);
+                    state.targetRocketX = Math.max(margin, Math.min(width - margin, clientX));
+                }
+
+                sound.playThrust(state.cps / 8);
+
+                if (tapHintEl) tapHintEl.style.opacity = '0';
+
+                if (typeof clientX === 'number' && typeof clientY === 'number') {
+                    particles.push({
+                        type: 'ring',
+                        x: clientX,
+                        y: clientY,
+                        radius: 8,
+                        maxRadius: 55 + state.cps * 3,
+                        alpha: 0.75,
+                        color: rocket.accentColor
+                    });
+                }
+
+                const rocketY = height * 0.60;
+                for (let i = 0; i < 9; i++) {
+                    particles.push({
+                        type: 'spark',
+                        x: state.rocketX + (Math.random() - 0.5) * 24 * rocket.scale,
+                        y: rocketY + 45 * rocket.scale,
+                        vx: (Math.random() - 0.5) * 6,
+                        vy: Math.random() * 8 + 4,
+                        size: Math.random() * 4 + 2,
+                        alpha: 1,
+                        color: rocket.flameColor[Math.floor(Math.random() * rocket.flameColor.length)]
+                    });
+                }
+            }
+
+            canvas.addEventListener('pointerdown', function (e) {
+                state.isPointerDown = true;
+                state.lastPointerX = e.clientX;
+                triggerThrust(e.clientX, e.clientY, true);
+            });
+
+            canvas.addEventListener('pointermove', function (e) {
+                if (isHangarOpen()) return;
+                const rocket = ROCKETS[state.currentRocketId] || ROCKETS[0];
+                const margin = Math.max(38, 36 * rocket.scale);
+
+                if (state.isPointerDown) {
+                    const dx = e.clientX - state.lastPointerX;
+                    state.lastPointerX = e.clientX;
+                    state.targetRocketX = Math.max(margin, Math.min(width - margin, state.targetRocketX + dx * 1.18));
+                } else if (e.pointerType === 'mouse' && state.altitude > 0) {
+                    state.targetRocketX = Math.max(margin, Math.min(width - margin, e.clientX));
+                }
+            });
+
+            window.addEventListener('pointerup', function () {
+                state.isPointerDown = false;
+            });
+
+            window.addEventListener('pointercancel', function () {
+                state.isPointerDown = false;
+            });
+
+            window.addEventListener('keydown', function (e) {
+                if (isHangarOpen()) {
+                    if (e.code === 'Escape') closeHangar();
+                    return;
+                }
+                if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                    triggerThrust(state.rocketX, height * 0.62, false);
+                } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                    state.keysPressed.left = true;
+                } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                    state.keysPressed.right = true;
+                }
+            });
+
+            window.addEventListener('keyup', function (e) {
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                    state.keysPressed.left = false;
+                } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                    state.keysPressed.right = false;
+                }
+            });
+
+            // =========================================================================
+            // 8. СПАВН АЛМАЗОВ, ПРИШЕЛЬЦЕВ, МОНСТРОВ И НЕБЕСНЫХ ГОРОДОВ
+            // =========================================================================
+            function spawnDiamond() {
+                const zone = ZONES[state.currentZoneIndex] || ZONES[0];
+                const roll = Math.random();
+                let type = 'blue';
+                let baseVal = 1;
+
+                if (roll > 0.92) {
+                    type = 'rainbow';
+                    baseVal = 15;
+                } else if (roll > 0.72) {
+                    type = 'gold';
+                    baseVal = 5;
+                }
+
+                const turboBonus = 1 + (state.boosterLevel - 1) * 0.25;
+                const value = Math.max(1, Math.round(baseVal * zone.diamondMult * turboBonus));
+                const isFalling = state.velocity < -0.5;
+
+                diamonds.push({
+                    x: Math.random() * (width - 80) + 40,
+                    y: isFalling ? height + 40 : -40,
+                    vx: (Math.random() - 0.5) * 1.4,
+                    size: type === 'rainbow' ? 22 : (type === 'gold' ? 18 : 15),
+                    type: type,
+                    value: value,
+                    pulse: Math.random() * Math.PI
+                });
+            }
+
+            function spawnBgObject() {
+                const zone = ZONES[state.currentZoneIndex] || ZONES[0];
+                const emoji = zone.objects[Math.floor(Math.random() * zone.objects.length)];
+                const isFalling = state.velocity < -0.5;
+                bgBodies.push({
+                    x: Math.random() * width,
+                    y: isFalling ? height + 60 : -60,
+                    emoji: emoji,
+                    size: Math.random() * 28 + 22,
+                    speedFactor: Math.random() * 0.4 + 0.35
+                });
+            }
+
+            function spawnAlienUFO() {
+                const fromLeft = Math.random() < 0.5;
+                alienShips.push({
+                    x: fromLeft ? -70 : width + 70,
+                    y: Math.random() * (height * 0.55) + height * 0.14,
+                    vx: (fromLeft ? 1 : -1) * (Math.random() * 75 + 55),
+                    bobPhase: Math.random() * Math.PI * 2,
+                    scale: Math.random() * 0.35 + 0.85,
+                    greeted: false,
+                    alienColor: Math.random() < 0.5 ? '#4ade80' : '#a3e635'
+                });
+            }
+
+            function spawnDimensionRift() {
+                const isFalling = state.velocity < -0.5;
+                dimensionRifts.push({
+                    x: Math.random() * (width - 100) + 50,
+                    y: isFalling ? height + 90 : -90,
+                    rx: Math.random() * 35 + 28,
+                    ry: Math.random() * 14 + 10,
+                    angle: (Math.random() - 0.5) * 0.8,
+                    pulse: Math.random() * Math.PI * 2
+                });
+            }
+
+            function spawnNightmareEntity() {
+                const roll = Math.random();
+                const kind = roll < 0.58 ? 'goblin' : (roll < 0.84 ? 'ghost' : 'leviathan');
+                const fromLeft = Math.random() < 0.5;
+                const isFalling = state.velocity < -0.5;
+
+                nightmareEntities.push({
+                    kind: kind,
+                    x: Math.random() * (width - 110) + 55,
+                    y: isFalling ? height + 90 : -90,
+                    vx: (fromLeft ? 1 : -1) * (Math.random() * 48 + 22),
+                    phase: Math.random() * Math.PI * 2,
+                    scale: Math.random() * 0.35 + 0.88,
+                    rewarded: false
+                });
+            }
+
+            function spawnMonochromeBlock() {
+                const isFalling = state.velocity < -0.5;
+                monochromeBlocks.push({
+                    x: Math.random() * width,
+                    y: isFalling ? height + 70 : -70,
+                    size: Math.random() * 24 + 14,
+                    rot: Math.random() * Math.PI * 2,
+                    rotSpeed: (Math.random() - 0.5) * 2.2,
+                    styleType: Math.floor(Math.random() * 3)
+                });
+            }
+
+            function spawnCloudCity() {
+                const isFalling = state.velocity < -0.5;
+                const cityScale = Math.min(1.15, Math.max(0.72, width / 520)) * (0.85 + Math.random() * 0.25);
+                const buildings = [
+                    { dx: -56, w: 22, h: 64, color: '#e0f2fe', roof: 'spire', winColor: '#fde047' },
+                    { dx: -30, w: 28, h: 92, color: '#bae6fd', roof: 'dome', winColor: '#ffffff' },
+                    { dx: 2, w: 32, h: 112, color: '#f0f9ff', roof: 'needle', winColor: '#fef08a' },
+                    { dx: 38, w: 24, h: 74, color: '#7dd3fc', roof: 'flat', winColor: '#ffffff' }
+                ];
+                const citizens = [
+                    { dx: -68, dy: -6, phase: Math.random() * Math.PI * 2, robe: '#38bdf8' },
+                    { dx: -14, dy: -8, phase: Math.random() * Math.PI * 2, robe: '#f59e0b' },
+                    { dx: 22, dy: -8, phase: Math.random() * Math.PI * 2, robe: '#a855f7' },
+                    { dx: 66, dy: -6, phase: Math.random() * Math.PI * 2, robe: '#10b981' }
+                ];
+
+                cloudCities.push({
+                    x: Math.random() * Math.max(120, width - 220) + 110,
+                    y: isFalling ? height + 130 : -140,
+                    vx: (Math.random() - 0.5) * 24,
+                    scale: cityScale,
+                    bobPhase: Math.random() * Math.PI * 2,
+                    buildings: buildings,
+                    citizens: citizens,
+                    greeted: false
+                });
+            }
+
+            // =========================================================================
+            // 9. ОТРИСОВКА ГАЛАКТИК, ПОРТАЛОВ, СУЩЕСТВ И РАКЕТЫ (ЧИСТЫЙ CANVAS API)
+            // =========================================================================
+            function drawBlueGalaxy(cx, cy, radius, angle) {
+                ctx.save();
+                ctx.translate(cx, cy);
+
+                const outerGlow = ctx.createRadialGradient(0, 0, radius * 0.05, 0, 0, radius * 1.45);
+                outerGlow.addColorStop(0, 'rgba(224, 242, 254, 0.95)');
+                outerGlow.addColorStop(0.25, 'rgba(56, 189, 248, 0.65)');
+                outerGlow.addColorStop(0.6, 'rgba(2, 132, 199, 0.25)');
+                outerGlow.addColorStop(1, 'rgba(2, 132, 199, 0)');
+                ctx.fillStyle = outerGlow;
+                ctx.beginPath();
+                ctx.arc(0, 0, radius * 1.45, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.rotate(angle);
+                const arms = 4;
+                for (let a = 0; a < arms; a++) {
+                    ctx.save();
+                    ctx.rotate((a * Math.PI * 2) / arms);
+                    for (let i = 0; i < 40; i++) {
+                        const t = i / 40;
+                        const spiralAngle = t * Math.PI * 2.1;
+                        const dist = t * radius;
+                        const px = Math.cos(spiralAngle) * dist;
+                        const py = Math.sin(spiralAngle) * dist * 0.72;
+                        const dotSize = (1 - t * 0.65) * 7 + 1.5;
+
+                        ctx.fillStyle = i % 2 === 0
+                            ? 'rgba(125, 211, 252, ' + (0.78 * (1 - t * 0.7)) + ')'
+                            : 'rgba(240, 249, 255, ' + (0.85 * (1 - t * 0.7)) + ')';
+                        ctx.beginPath();
+                        ctx.arc(px, py, dotSize, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+
+                const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 0.28);
+                coreGrad.addColorStop(0, '#ffffff');
+                coreGrad.addColorStop(0.5, '#7dd3fc');
+                coreGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+                ctx.fillStyle = coreGrad;
+                ctx.beginPath();
+                ctx.arc(0, 0, radius * 0.28, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            function drawBlackHole(cx, cy, radius, angle) {
+                ctx.save();
+                ctx.translate(cx, cy);
+
+                const lensGrad = ctx.createRadialGradient(0, 0, radius * 0.4, 0, 0, radius * 2.1);
+                lensGrad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+                lensGrad.addColorStop(0.32, 'rgba(168, 85, 247, 0.85)');
+                lensGrad.addColorStop(0.55, 'rgba(16, 185, 129, 0.55)');
+                lensGrad.addColorStop(0.8, 'rgba(56, 189, 248, 0.22)');
+                lensGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = lensGrad;
+                ctx.beginPath();
+                ctx.arc(0, 0, radius * 2.1, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.save();
+                ctx.rotate(angle);
+                for (let r = 0; r < 3; r++) {
+                    ctx.strokeStyle = r === 0 ? 'rgba(244, 114, 182, 0.8)' : (r === 1 ? 'rgba(52, 211, 153, 0.85)' : 'rgba(125, 211, 252, 0.75)');
+                    ctx.lineWidth = 5 - r;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, radius * (1.55 - r * 0.22), radius * (0.52 - r * 0.08), r * 0.35, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(0, 0, radius * 0.56, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#6ee7b7';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(0, 0, radius * 0.58, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            function drawPortal50k(cx, cy, radius, angle) {
+                ctx.save();
+                ctx.translate(cx, cy);
+
+                const pinkHalo = ctx.createRadialGradient(0, 0, radius * 0.15, 0, 0, radius * 1.85);
+                pinkHalo.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+                pinkHalo.addColorStop(0.28, 'rgba(244, 114, 182, 0.9)');
+                pinkHalo.addColorStop(0.58, 'rgba(219, 39, 119, 0.45)');
+                pinkHalo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = pinkHalo;
+                ctx.beginPath();
+                ctx.arc(0, 0, radius * 1.85, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.save();
+                ctx.rotate(angle);
+                const ringCount = 7;
+                for (let i = ringCount; i >= 1; i--) {
+                    const r = (radius * i) / ringCount;
+                    ctx.fillStyle = i % 2 === 0 ? '#09090b' : '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, r, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.strokeStyle = '#f472b6';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, r, i * 0.9, i * 0.9 + Math.PI * 0.85);
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                const centerCore = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 0.28);
+                centerCore.addColorStop(0, '#ffffff');
+                centerCore.addColorStop(0.55, '#ec4899');
+                centerCore.addColorStop(1, 'rgba(236, 72, 153, 0)');
+                ctx.fillStyle = centerCore;
+                ctx.beginPath();
+                ctx.arc(0, 0, radius * 0.28, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            // Страшные лысые гоблины-монстры с круглой головой, призраки и чудовища (51 000+ км)
+            function drawNightmareEntity(ent, timeSec, rocketX, rocketY) {
+                ctx.save();
+                const wobbleX = Math.sin(ent.phase) * 8;
+                const wobbleY = Math.cos(ent.phase * 1.3) * 6;
+                ctx.translate(ent.x + wobbleX, ent.y + wobbleY);
+                ctx.scale(ent.scale, ent.scale);
+
+                const distToRocket = Math.hypot(rocketX - ent.x, rocketY - ent.y);
+                const isAggro = distToRocket < 185;
+
+                if (ent.kind === 'goblin') {
+                    const aura = ctx.createRadialGradient(0, 0, 8, 0, 0, 56);
+                    aura.addColorStop(0, 'rgba(244, 114, 182, 0.45)');
+                    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                    ctx.fillStyle = aura;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 56, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Длинные острые гоблинские уши
+                    ctx.fillStyle = '#d4d4d8';
+                    ctx.strokeStyle = '#09090b';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(-24, -4);
+                    ctx.lineTo(-48, -18);
+                    ctx.lineTo(-26, 10);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(24, -4);
+                    ctx.lineTo(48, -18);
+                    ctx.lineTo(26, 10);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Большая круглая лысая башка
+                    const headGrad = ctx.createRadialGradient(-9, -12, 4, 0, 0, 32);
+                    headGrad.addColorStop(0, '#ffffff');
+                    headGrad.addColorStop(0.55, '#a1a1aa');
+                    headGrad.addColorStop(1, '#27272a');
+                    ctx.fillStyle = headGrad;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 29, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.lineWidth = 2.5;
+                    ctx.strokeStyle = '#f472b6';
+                    ctx.stroke();
+
+                    // Блик на гладкой лысой башке
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+                    ctx.beginPath();
+                    ctx.ellipse(-8, -17, 9, 4.5, -0.35, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Складки и шрам на лысом лбу
+                    ctx.strokeStyle = '#18181b';
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.moveTo(-10, -13);
+                    ctx.quadraticCurveTo(0, -10, 10, -13);
+                    ctx.moveTo(7, -22);
+                    ctx.lineTo(13, -15);
+                    ctx.stroke();
+
+                    // Нахмуренные брови
+                    ctx.strokeStyle = '#000000';
+                    ctx.lineWidth = 3.2;
+                    ctx.beginPath();
+                    ctx.moveTo(-17, -8);
+                    ctx.lineTo(-4, -3);
+                    ctx.moveTo(17, -8);
+                    ctx.lineTo(4, -3);
+                    ctx.stroke();
+
+                    // Пылающие красные глаза
+                    ctx.fillStyle = isAggro ? '#ff0055' : '#f43f5e';
+                    ctx.beginPath();
+                    ctx.ellipse(-10, -1, 5.5, 4, 0.2, 0, Math.PI * 2);
+                    ctx.ellipse(10, -1, 5.5, 4, -0.2, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#000000';
+                    ctx.beginPath();
+                    ctx.arc(-10, -1, 1.8, 0, Math.PI * 2);
+                    ctx.arc(10, -1, 1.8, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Нос
+                    ctx.strokeStyle = '#18181b';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(-3, 7);
+                    ctx.lineTo(3, 7);
+                    ctx.stroke();
+
+                    // Пасть с острыми клыками
+                    ctx.fillStyle = '#09090b';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 16, 15, isAggro ? 8.5 : 6, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    [-9, -3, 3, 9].forEach(function (tx) {
+                        ctx.beginPath();
+                        ctx.moveTo(tx - 2.2, 11);
+                        ctx.lineTo(tx, 16);
+                        ctx.lineTo(tx + 2.2, 11);
+                        ctx.closePath();
+                        ctx.fill();
+                    });
+                    [-6, 6].forEach(function (bx) {
+                        ctx.beginPath();
+                        ctx.moveTo(bx - 2, 21);
+                        ctx.lineTo(bx, 16.5);
+                        ctx.lineTo(bx + 2, 21);
+                        ctx.closePath();
+                        ctx.fill();
+                    });
+
+                    // Когтистые лапы
+                    const clawWave = Math.sin(timeSec * 7 + ent.phase) * 5;
+                    ctx.strokeStyle = '#e4e4e7';
+                    ctx.lineWidth = 2.5;
+                    [-1, 1].forEach(function (side) {
+                        ctx.beginPath();
+                        ctx.moveTo(side * 25, 16);
+                        ctx.lineTo(side * 37, 25 + clawWave * side);
+                        ctx.lineTo(side * 42, 21 + clawWave * side);
+                        ctx.moveTo(side * 37, 25 + clawWave * side);
+                        ctx.lineTo(side * 41, 29 + clawWave * side);
+                        ctx.stroke();
+                    });
+                } else if (ent.kind === 'ghost') {
+                    ctx.globalAlpha = 0.72 + 0.2 * Math.sin(timeSec * 5 + ent.phase);
+                    const gGrad = ctx.createLinearGradient(0, -34, 0, 36);
+                    gGrad.addColorStop(0, '#ffffff');
+                    gGrad.addColorStop(0.65, '#f9a8d4');
+                    gGrad.addColorStop(1, 'rgba(244, 114, 182, 0)');
+                    ctx.fillStyle = gGrad;
+
+                    ctx.beginPath();
+                    ctx.arc(0, -10, 22, Math.PI, 0);
+                    ctx.lineTo(22, 26);
+                    const wave = Math.sin(timeSec * 8 + ent.phase) * 5;
+                    ctx.quadraticCurveTo(11, 18 + wave, 0, 28);
+                    ctx.quadraticCurveTo(-11, 18 - wave, -22, 26);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#09090b';
+                    ctx.beginPath();
+                    ctx.ellipse(-8, -10, 4.2, 5.5, 0, 0, Math.PI * 2);
+                    ctx.ellipse(8, -10, 4.2, 5.5, 0, 0, Math.PI * 2);
+                    ctx.ellipse(0, 2, 5, 7, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.strokeStyle = '#f472b6';
+                    ctx.lineWidth = 3.5;
+                    for (let t = -2; t <= 2; t++) {
+                        const wag = Math.sin(timeSec * 6 + t + ent.phase) * 10;
+                        ctx.beginPath();
+                        ctx.moveTo(t * 9, 14);
+                        ctx.quadraticCurveTo(t * 14 + wag, 32, t * 18 - wag, 46);
+                        ctx.stroke();
+                    }
+                    ctx.fillStyle = '#09090b';
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 28, Math.PI, 0);
+                    ctx.lineTo(26, 16);
+                    ctx.lineTo(-26, 16);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    [-12, 0, 12].forEach(function (ex, idx) {
+                        ctx.fillStyle = idx === 1 ? '#ffffff' : '#ec4899';
+                        ctx.beginPath();
+                        ctx.arc(ex, -4 - (idx === 1 ? 4 : 0), idx === 1 ? 5.5 : 4, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                }
+
+                ctx.restore();
+            }
+
+            function drawAlienUFO(ufo, timeSec) {
+                ctx.save();
+                const bobY = Math.sin(ufo.bobPhase) * 9;
+                ctx.translate(ufo.x, ufo.y + bobY);
+                ctx.scale(ufo.scale, ufo.scale);
+
+                const beamGrad = ctx.createLinearGradient(0, 10, 0, 68);
+                beamGrad.addColorStop(0, 'rgba(74, 222, 128, 0.38)');
+                beamGrad.addColorStop(1, 'rgba(74, 222, 128, 0)');
+                ctx.fillStyle = beamGrad;
+                ctx.beginPath();
+                ctx.moveTo(-16, 10);
+                ctx.lineTo(16, 10);
+                ctx.lineTo(34, 68);
+                ctx.lineTo(-34, 68);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(187, 247, 208, 0.35)';
+                ctx.strokeStyle = 'rgba(134, 239, 172, 0.85)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, -6, 20, Math.PI, 0);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = ufo.alienColor;
+                ctx.beginPath();
+                ctx.ellipse(0, -11, 8, 10, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#020617';
+                ctx.beginPath();
+                ctx.ellipse(-3.2, -11, 2.3, 3.6, -0.25, 0, Math.PI * 2);
+                ctx.ellipse(3.2, -11, 2.3, 3.6, 0.25, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(-3.8, -12.3, 0.9, 0, Math.PI * 2);
+                ctx.arc(2.6, -12.3, 0.9, 0, Math.PI * 2);
+                ctx.fill();
+
+                const waveAngle = Math.sin(timeSec * 8 + ufo.bobPhase) * 0.45;
+                ctx.save();
+                ctx.translate(9, -6);
+                ctx.rotate(waveAngle);
+                ctx.strokeStyle = ufo.alienColor;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(7, -8);
+                ctx.stroke();
+                ctx.restore();
+
+                const discGrad = ctx.createLinearGradient(-38, 0, 38, 0);
+                discGrad.addColorStop(0, '#065f46');
+                discGrad.addColorStop(0.5, '#34d399');
+                discGrad.addColorStop(1, '#065f46');
+                ctx.fillStyle = discGrad;
+                ctx.beginPath();
+                ctx.ellipse(0, 2, 38, 11, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                [-24, -12, 0, 12, 24].forEach(function (lx, idx) {
+                    const active = Math.floor(timeSec * 6 + idx) % 2 === 0;
+                    ctx.fillStyle = active ? '#fef08a' : '#22c55e';
+                    ctx.beginPath();
+                    ctx.arc(lx, 3, 2.8, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                ctx.restore();
+            }
+
+            // Современные города на облаках и жители новой расы, машущие рукой (10+ млн км)
+            function drawCloudCity(city, timeSec, rocketX, rocketY) {
+                ctx.save();
+                const bobY = Math.sin(city.bobPhase) * 6;
+                ctx.translate(city.x, city.y + bobY);
+                ctx.scale(city.scale, city.scale);
+
+                const dist = Math.hypot(rocketX - city.x, rocketY - city.y);
+                const isClose = dist < 240;
+
+                const cityAura = ctx.createRadialGradient(0, -25, 15, 0, -20, 145);
+                cityAura.addColorStop(0, 'rgba(254, 249, 195, 0.55)');
+                cityAura.addColorStop(0.55, 'rgba(125, 211, 252, 0.25)');
+                cityAura.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = cityAura;
+                ctx.beginPath();
+                ctx.arc(0, -20, 145, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 1. Современные небоскрёбы на облаках
+                city.buildings.forEach(function (b, idx) {
+                    const bx = b.dx - b.w * 0.5;
+                    const by = -b.h;
+
+                    const bGrad = ctx.createLinearGradient(bx, by, bx + b.w, 0);
+                    bGrad.addColorStop(0, '#ffffff');
+                    bGrad.addColorStop(0.5, b.color);
+                    bGrad.addColorStop(1, '#0284c7');
+                    ctx.fillStyle = bGrad;
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+                    ctx.lineWidth = 1.5;
+
+                    drawRoundedBoxPath(bx, by, b.w, b.h, 6, 0);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    if (b.roof === 'spire' || b.roof === 'needle') {
+                        ctx.strokeStyle = '#fef08a';
+                        ctx.lineWidth = 2.2;
+                        ctx.beginPath();
+                        ctx.moveTo(b.dx, by);
+                        ctx.lineTo(b.dx, by - (b.roof === 'needle' ? 24 : 15));
+                        ctx.stroke();
+
+                        ctx.fillStyle = '#fef08a';
+                        ctx.beginPath();
+                        ctx.arc(b.dx, by - (b.roof === 'needle' ? 24 : 15), 2.5, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (b.roof === 'dome') {
+                        ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+                        ctx.beginPath();
+                        ctx.arc(b.dx, by, b.w * 0.42, Math.PI, 0);
+                        ctx.fill();
+                    }
+
+                    ctx.fillStyle = b.winColor;
+                    const rows = Math.floor((b.h - 14) / 10);
+                    const cols = b.w > 26 ? 3 : 2;
+                    for (let r = 0; r < rows; r++) {
+                        for (let c = 0; c < cols; c++) {
+                            const wx = bx + 5 + c * ((b.w - 10) / Math.max(1, cols - 1 || 1));
+                            const wy = by + 8 + r * 10;
+                            ctx.globalAlpha = 0.72 + 0.25 * Math.sin(timeSec * 3 + r + idx);
+                            ctx.fillRect(wx - 1.5, wy, 3, 5);
+                        }
+                    }
+                    ctx.globalAlpha = 1;
+                });
+
+                // Воздушный мост между небоскрёбами
+                ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(-30, -48);
+                ctx.quadraticCurveTo(-14, -42, 2, -52);
+                ctx.stroke();
+
+                // Золотая платформа-терраса
+                const deckGrad = ctx.createLinearGradient(-82, 0, 82, 0);
+                deckGrad.addColorStop(0, 'rgba(255, 255, 255, 0.4)');
+                deckGrad.addColorStop(0.5, '#fef08a');
+                deckGrad.addColorStop(1, 'rgba(255, 255, 255, 0.4)');
+                ctx.fillStyle = deckGrad;
+                drawRoundedBoxPath(-82, -5, 164, 7, 3.5, 3.5);
+                ctx.fill();
+
+                // 2. Жители новой расы на облаках, машущие рукой
+                city.citizens.forEach(function (person) {
+                    ctx.save();
+                    ctx.translate(person.dx, person.dy);
+
+                    const hop = isClose ? Math.abs(Math.sin(timeSec * 7 + person.phase)) * 4 : 0;
+                    ctx.translate(0, -hop);
+
+                    ctx.fillStyle = person.robe;
+                    ctx.beginPath();
+                    ctx.moveTo(0, -14);
+                    ctx.lineTo(6, 2);
+                    ctx.lineTo(-6, 2);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(0, -18, 4.2, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.strokeStyle = '#fde047';
+                    ctx.lineWidth = 1.4;
+                    ctx.beginPath();
+                    ctx.ellipse(0, -23.5, 4.8, 1.5, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2.2;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(-3, -12);
+                    ctx.lineTo(-7, -5);
+                    ctx.stroke();
+
+                    const waveSpeed = isClose ? 14 : 7.5;
+                    const waveAngle = -0.9 + Math.sin(timeSec * waveSpeed + person.phase) * 0.65;
+                    ctx.save();
+                    ctx.translate(3, -12);
+                    ctx.rotate(waveAngle);
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(0, -10);
+                    ctx.stroke();
+                    ctx.restore();
+
+                    ctx.restore();
+                });
+
+                // 3. Пушистое облако под городом
+                const cloudPuffs = [
+                    { x: -68, y: 12, r: 24 },
+                    { x: -38, y: 10, r: 30 },
+                    { x: 0, y: 12, r: 34 },
+                    { x: 40, y: 10, r: 30 },
+                    { x: 70, y: 12, r: 23 }
+                ];
+
+                ctx.fillStyle = 'rgba(186, 230, 253, 0.88)';
+                cloudPuffs.forEach(function (p) {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y + 6, p.r, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                ctx.fillStyle = '#ffffff';
+                cloudPuffs.forEach(function (p) {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r * 0.94, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                ctx.restore();
+            }
+
+            function drawRocket(x, y, rocket, flameIntensity) {
+                ctx.save();
+                ctx.translate(x, y);
+
+                if (flameIntensity > 0.1) {
+                    ctx.translate((Math.random() - 0.5) * 3 * flameIntensity, 0);
+                }
+
+                ctx.rotate(state.rocketTilt);
+                const scaleX = rocket.scale * (2 - state.rocketSquash);
+                const scaleY = rocket.scale * state.rocketSquash;
+                ctx.scale(scaleX, scaleY);
+
+                if (rocket.isUltimate) {
+                    const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, 85);
+                    grad.addColorStop(0, 'rgba(251, 191, 36, 0.38)');
+                    grad.addColorStop(0.6, 'rgba(236, 72, 153, 0.15)');
+                    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 85, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                if (flameIntensity > 0.05) {
+                    const flameLen = 35 + flameIntensity * 75 + Math.random() * 20;
+                    const flameWidth = 14 + flameIntensity * 8;
+
+                    const flameGrad = ctx.createLinearGradient(0, 35, 0, 35 + flameLen);
+                    flameGrad.addColorStop(0, '#ffffff');
+                    flameGrad.addColorStop(0.3, rocket.flameColor[0]);
+                    flameGrad.addColorStop(0.8, rocket.flameColor[1] || '#ef4444');
+                    flameGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+
+                    ctx.fillStyle = flameGrad;
+                    ctx.beginPath();
+                    ctx.moveTo(-flameWidth, 35);
+                    ctx.quadraticCurveTo(0, 35 + flameLen * 1.2, flameWidth, 35);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    if (rocket.boosters >= 2) {
+                        [-26, 26].forEach(function (bx) {
+                            ctx.beginPath();
+                            ctx.moveTo(bx - 7, 32);
+                            ctx.quadraticCurveTo(bx, 32 + flameLen * 0.75, bx + 7, 32);
+                            ctx.closePath();
+                            ctx.fill();
+                        });
+                    }
+                }
+
+                // Стабилизаторы
+                ctx.fillStyle = rocket.accentColor;
+                ctx.beginPath();
+                ctx.moveTo(-18, 10);
+                ctx.lineTo(-34, 38);
+                ctx.lineTo(-16, 34);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.moveTo(18, 10);
+                ctx.lineTo(34, 38);
+                ctx.lineTo(16, 34);
+                ctx.closePath();
+                ctx.fill();
+
+                // Ускорители (через кроссбраузерный drawRoundedBoxPath)
+                if (rocket.boosters >= 2) {
+                    [-25, 25].forEach(function (bx) {
+                        ctx.fillStyle = '#cbd5e1';
+                        drawRoundedBoxPath(bx - 6, -5, 12, 38, 6, 6);
+                        ctx.fill();
+
+                        ctx.fillStyle = rocket.accentColor;
+                        ctx.beginPath();
+                        ctx.moveTo(bx - 6, -5);
+                        ctx.lineTo(bx, -16);
+                        ctx.lineTo(bx + 6, -5);
+                        ctx.closePath();
+                        ctx.fill();
+                    });
+                }
+
+                if (rocket.boosters >= 4) {
+                    [-38, 38].forEach(function (bx) {
+                        ctx.fillStyle = '#94a3b8';
+                        drawRoundedBoxPath(bx - 5, 5, 10, 30, 5, 5);
+                        ctx.fill();
+                    });
+                }
+
+                // Сопло
+                ctx.fillStyle = '#334155';
+                ctx.beginPath();
+                ctx.moveTo(-12, 30);
+                ctx.lineTo(-16, 40);
+                ctx.lineTo(16, 40);
+                ctx.lineTo(12, 30);
+                ctx.closePath();
+                ctx.fill();
+
+                // Корпус
+                const bodyGrad = ctx.createLinearGradient(-20, 0, 20, 0);
+                bodyGrad.addColorStop(0, rocket.bodyColor);
+                bodyGrad.addColorStop(0.5, '#ffffff');
+                bodyGrad.addColorStop(1, rocket.bodyColor);
+
+                ctx.fillStyle = bodyGrad;
+                ctx.beginPath();
+                ctx.moveTo(0, -52);
+                ctx.bezierCurveTo(22, -25, 22, 10, 18, 32);
+                ctx.lineTo(-18, 32);
+                ctx.bezierCurveTo(-22, 10, -22, -25, 0, -52);
+                ctx.closePath();
+                ctx.fill();
+
+                // Нос
+                ctx.fillStyle = rocket.accentColor;
+                ctx.beginPath();
+                ctx.moveTo(0, -52);
+                ctx.bezierCurveTo(10, -38, 13, -30, 14, -26);
+                ctx.lineTo(-14, -26);
+                ctx.bezierCurveTo(-13, -30, -10, -38, 0, -52);
+                ctx.closePath();
+                ctx.fill();
+
+                // Иллюминатор
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(0, -6, 10, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(0, -6, 7.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+                ctx.beginPath();
+                ctx.arc(-2.5, -8.5, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            function drawDiamond(d) {
+                ctx.save();
+                ctx.translate(d.x, d.y);
+                const s = d.size + Math.sin(d.pulse) * 2;
+
+                if (d.type === 'rainbow') {
+                    ctx.fillStyle = '#f43f5e';
+                } else if (d.type === 'gold') {
+                    ctx.fillStyle = '#eab308';
+                } else {
+                    ctx.fillStyle = '#0ea5e9';
+                }
+
+                ctx.beginPath();
+                ctx.moveTo(0, -s);
+                ctx.lineTo(s * 0.85, 0);
+                ctx.lineTo(0, s);
+                ctx.lineTo(-s * 0.85, 0);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+                ctx.beginPath();
+                ctx.moveTo(0, -s * 0.65);
+                ctx.lineTo(s * 0.45, 0);
+                ctx.lineTo(0, s * 0.25);
+                ctx.lineTo(-s * 0.45, 0);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            // =========================================================================
+            // 10. ФУНКЦИИ АНГАРА И ОБНОВЛЕНИЯ HUD
+            // =========================================================================
+            function getMagnetCost() {
+                return Math.floor(50 * Math.pow(1.85, state.magnetLevel - 1));
+            }
+
+            function getBoosterCost() {
+                return Math.floor(75 * Math.pow(1.9, state.boosterLevel - 1));
+            }
+
+            function updateHangarUI() {
+                modalDiamondCountEl.textContent = formatNumber(state.diamonds);
+
+                const mCost = getMagnetCost();
+                const bCost = getBoosterCost();
+
+                document.getElementById('magnetLvl').textContent = 'Ур. ' + state.magnetLevel;
+                document.getElementById('magnetCost').textContent = formatNumber(mCost);
+                document.getElementById('buyMagnetBtn').disabled = state.diamonds < mCost;
+
+                document.getElementById('boosterLvl').textContent = 'Ур. ' + state.boosterLevel;
+                document.getElementById('boosterCost').textContent = formatNumber(bCost);
+                document.getElementById('buyBoosterBtn').disabled = state.diamonds < bCost;
+
+                rocketsListEl.innerHTML = '';
+
+                ROCKETS.forEach(function (r) {
+                    const isUnlocked = state.unlockedRockets.includes(r.id);
+                    const isSelected = state.currentRocketId === r.id;
+                    const canAfford = state.diamonds >= r.cost;
+
+                    const card = document.createElement('div');
+                    card.className = 'rounded-2xl p-3.5 border transition flex flex-col justify-between gap-3 ' + (
+                        isSelected
+                            ? 'bg-sky-950/90 border-sky-400 shadow-lg shadow-sky-500/20'
+                            : 'bg-slate-900/90 border-white/15'
+                    );
+
+                    let btnHtml = '';
+                    if (isSelected) {
+                        btnHtml = '<button type="button" data-action="select-rocket" data-rocket-id="' + r.id + '" class="w-full py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm bg-emerald-500/25 text-emerald-300 border border-emerald-400/40">✓ Выбрана</button>';
+                    } else if (isUnlocked) {
+                        btnHtml = '<button type="button" data-action="select-rocket" data-rocket-id="' + r.id + '" class="w-full py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm bg-sky-600 hover:bg-sky-500 text-white active:scale-95 transition">Выбрать ракету</button>';
+                    } else {
+                        btnHtml = '<button type="button" data-action="buy-rocket" data-rocket-id="' + r.id + '" ' + (!canAfford ? 'disabled' : '') + ' class="w-full py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition">Купить за ' + formatNumber(r.cost) + ' 💎</button>';
+                    }
+
+                    card.innerHTML =
+                        '<div>' +
+                            '<div class="flex items-center gap-2.5">' +
+                                '<span class="text-2xl">' + r.icon + '</span>' +
+                                '<div>' +
+                                    '<div class="font-display font-extrabold text-sm text-white">' + r.name + '</div>' +
+                                    '<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-amber-300 mt-0.5">' + r.tag + '</span>' +
+                                '</div>' +
+                            '</div>' +
+                            '<p class="text-xs text-slate-300 mt-2 leading-relaxed">' + r.desc + '</p>' +
+                            '<div class="flex gap-3 mt-2.5 text-[11px] font-semibold text-slate-300 bg-black/35 rounded-lg px-2.5 py-1.5">' +
+                                '<span>🚀 Тяга: <strong class="text-sky-300">x' + r.power + '</strong></span>' +
+                                '<span>⚡ Макс: <strong class="text-emerald-300">' + formatNumber(r.maxSpeed) + ' км/с</strong></span>' +
+                            '</div>' +
+                        '</div>' +
+                        btnHtml;
+                    rocketsListEl.appendChild(card);
+                });
+            }
+
+            function openHangar() {
+                sound.ensureContext();
+                updateHangarUI();
+                hangarModal.style.display = 'flex';
+            }
+
+            function closeHangar() {
+                hangarModal.style.display = 'none';
+            }
+
+            let bannerTimeout = null;
+            function showBanner(sub, title) {
+                bannerSubEl.textContent = sub;
+                bannerTitleEl.textContent = title;
+
+                bannerToastEl.classList.remove('opacity-0', '-translate-y-4');
+                bannerToastEl.classList.add('opacity-100', 'translate-y-0');
+
+                clearTimeout(bannerTimeout);
+                bannerTimeout = setTimeout(function () {
+                    bannerToastEl.classList.remove('opacity-100', 'translate-y-0');
+                    bannerToastEl.classList.add('opacity-0', '-translate-y-4');
+                }, 3000);
+            }
+
+            function updateHUD() {
+                diamondCountEl.textContent = formatNumber(state.diamonds);
+                if (isHangarOpen()) {
+                    modalDiamondCountEl.textContent = formatNumber(state.diamonds);
+                }
+                currentHeightDisplayEl.textContent = formatAltitude(state.altitude);
+                maxHeightDisplayEl.textContent = formatAltitude(state.maxAltitude);
+
+                if (state.velocity < -0.05) {
+                    speedDisplayEl.textContent = '↓ ' + formatNumber(Math.abs(state.velocity)) + ' км/с';
+                    speedDisplayEl.className = 'text-rose-400';
+                } else {
+                    speedDisplayEl.textContent = formatNumber(state.velocity) + ' км/с';
+                    speedDisplayEl.className = 'text-emerald-400';
+                }
+                cpsDisplayEl.textContent = state.cps + ' кл/с';
+
+                const zone = ZONES[state.currentZoneIndex] || ZONES[0];
+                zoneBadgeEl.textContent = zone.name;
+
+                let progress = 100;
+                if (zone.maxAlt !== Infinity && zone.maxAlt > zone.minAlt) {
+                    progress = Math.min(100, Math.max(0, ((state.altitude - zone.minAlt) / (zone.maxAlt - zone.minAlt)) * 100));
+                }
+                zoneProgressEl.style.width = progress + '%';
+
+                const rocket = ROCKETS[state.currentRocketId] || ROCKETS[0];
+                activeRocketIconEl.textContent = rocket.icon;
+                activeRocketNameEl.textContent = rocket.name;
+
+                if (state.altitude > 5) {
+                    landBtn.classList.remove('hidden');
+                } else {
+                    landBtn.classList.add('hidden');
+                }
+
+                const canBuy =
+                    state.diamonds >= getMagnetCost() ||
+                    state.diamonds >= getBoosterCost() ||
+                    ROCKETS.some(function (r) { return !state.unlockedRockets.includes(r.id) && state.diamonds >= r.cost; });
+
+                if (canBuy) {
+                    hangarBadgeEl.classList.remove('hidden');
+                } else {
+                    hangarBadgeEl.classList.add('hidden');
+                }
+            }
+
+            // =========================================================================
+            // 11. ГЛАВНЫЙ ЦИКЛ ФИЗИКИ И ОТРИСОВКИ
+            // =========================================================================
+            let lastTime = performance.now();
+            let saveTimer = 0;
+
+            function lerp(a, b, t) {
+                return a + (b - a) * t;
+            }
+
+            function gameLoop(now) {
+                const dt = Math.min(Math.max((now - lastTime) / 1000, 0.001), 0.1);
+                lastTime = now;
+                const timeSec = now * 0.001;
+
+                state.clickTimestamps = state.clickTimestamps.filter(function (t) { return now - t <= 1000; });
+                state.cps = state.clickTimestamps.length;
+
+                const rocket = ROCKETS[state.currentRocketId] || ROCKETS[0];
+
+                // Горизонтальное движение
+                const margin = Math.max(38, 36 * rocket.scale);
+                const keySpeed = width * 0.85;
+                if (state.keysPressed.left) {
+                    state.targetRocketX = Math.max(margin, state.targetRocketX - keySpeed * dt);
+                }
+                if (state.keysPressed.right) {
+                    state.targetRocketX = Math.min(width - margin, state.targetRocketX + keySpeed * dt);
+                }
+
+                const prevX = state.rocketX;
+                state.rocketX = lerp(state.rocketX, state.targetRocketX, Math.min(1, dt * 13));
+                const vxHoriz = (state.rocketX - prevX) / dt;
+
+                // Авто-форсаж после покупки ракеты
+                if (state.autoBoostTimer > 0) {
+                    state.autoBoostTimer -= dt;
+                    state.thrustBoost = 1.0;
+                    state.velocity = Math.max(state.velocity, rocket.maxSpeed * 0.72);
+                }
+
+                // Вертикальная физика: полёт -> зависание -> медленный спуск
+                if (state.altitude > 0 || state.velocity > 0) {
+                    if (state.velocity > 0) {
+                        const drag = state.cps > 0 ? 0.985 : 0.935;
+                        state.velocity *= Math.pow(drag, dt * 60);
+
+                        if (state.cps === 0 && state.autoBoostTimer <= 0 && state.velocity < Math.max(0.8, rocket.power * 0.04)) {
+                            state.velocity = -0.15;
+                        }
+                    } else if (state.altitude > 0) {
+                        const gravity = Math.max(0.45, state.altitude * 0.018);
+                        const maxFall = Math.max(18, Math.min(rocket.maxSpeed * 0.35, state.altitude * 0.35 + 14));
+                        state.velocity = Math.max(-maxFall, state.velocity - gravity * dt);
+                    }
+                }
+
+                state.thrustBoost = Math.max(0, state.thrustBoost - dt * 2.4);
+                state.cameraShake = Math.max(0, state.cameraShake - dt * 28);
+
+                const targetTilt = Math.max(-0.36, Math.min(0.36, vxHoriz / 950));
+                state.rocketTilt = lerp(state.rocketTilt, targetTilt, Math.min(1, dt * 12));
+                state.rocketSquash = lerp(state.rocketSquash, 1, dt * 10);
+
+                state.altitude += state.velocity * dt;
+                if (state.altitude > 0.2) state.wasAirborne = true;
+                if (state.altitude > state.maxAltitude) state.maxAltitude = state.altitude;
+
+                // Приземление на Землю
+                if (state.altitude <= 0) {
+                    const impact = Math.abs(state.velocity);
+                    state.altitude = 0;
+                    state.passedBlackHoleUp = false;
+                    state.passedPortal51kUp = false;
+                    state.reachedSkyCitiesUp = false;
+
+                    if (state.wasAirborne && impact > 0.3) {
+                        state.wasAirborne = false;
+                        state.rocketSquash = Math.max(0.74, 0.92 - Math.min(impact * 0.004, 0.16));
+                        state.cameraShake = Math.min(18, 4 + impact * 0.35);
+                        sound.playLanding(impact);
+                        saveGame();
+
+                        const groundY = height * 0.72;
+                        for (let i = 0; i < 20; i++) {
+                            const dir = i % 2 === 0 ? 1 : -1;
+                            particles.push({
+                                type: 'smoke',
+                                x: state.rocketX + (Math.random() - 0.5) * 30 * rocket.scale,
+                                y: groundY - 4,
+                                vx: dir * (Math.random() * 5 + 1.5),
+                                vy: -(Math.random() * 2.2 + 0.3),
+                                size: Math.random() * 11 + 6,
+                                alpha: 0.75,
+                                color: '#cbd5e1'
+                            });
+                        }
+
+                        tapHintEl.style.opacity = '1';
+                        showBanner('УСПЕШНАЯ ПОСАДКА!', 'Приземление на скорости ' + formatNumber(impact) + ' км/с');
+                    }
+                    if (state.velocity < 0) state.velocity = 0;
+                }
+
+                // Смена зон и особых рубежей
+                let newZoneIdx = 0;
+                for (let i = ZONES.length - 1; i >= 0; i--) {
+                    if (state.altitude >= ZONES[i].minAlt) {
+                        newZoneIdx = i;
+                        break;
+                    }
+                }
+                if (newZoneIdx !== state.currentZoneIndex) {
+                    const wentUp = newZoneIdx > state.currentZoneIndex;
+                    state.currentZoneIndex = newZoneIdx;
+                    if (wentUp) {
+                        if (state.altitude >= 10000000 && !state.reachedSkyCitiesUp) {
+                            state.reachedSkyCitiesUp = true;
+                            state.portalFlashAlpha = 0.92;
+                            state.portalFlashMode = 'skycity';
+                            state.cameraShake = 18;
+                            sound.playSkyCityHarmony();
+                            showBanner('🏙️ 10 МЛН КМ: НЕБЕСНЫЕ ГОРОДА!', 'Новая раса на облаках приветливо машет вам рукой!');
+                            spawnCloudCity();
+                            spawnCloudCity();
+                        } else if (state.altitude >= 51000 && !state.passedPortal51kUp) {
+                            state.passedPortal51kUp = true;
+                            state.portalFlashAlpha = 0.98;
+                            state.portalFlashMode = 'pinkbw';
+                            state.cameraShake = 24;
+                            sound.playPortalWarp51k();
+                            showBanner('🌀 51 000 КМ: ВХОД В ПОРТАЛ!', 'Розово-Чёрно-Белый Мир Монстров и Лысых Гоблинов!');
+                            spawnNightmareEntity();
+                            spawnNightmareEntity();
+                            spawnNightmareEntity();
+                        } else if (state.altitude >= 50000 && state.altitude < 51000) {
+                            sound.playZoneUp();
+                            showBanner('🌀 50 000 КМ: АСТРАЛЬНЫЙ ПОРТАЛ!', 'На 51 000 км откроется вход внутрь портала!');
+                        } else if (state.altitude >= 11000 && !state.passedBlackHoleUp) {
+                            state.passedBlackHoleUp = true;
+                            state.portalFlashAlpha = 0.95;
+                            state.portalFlashMode = 'green';
+                            state.cameraShake = 22;
+                            sound.playBlackHoleWarp();
+                            showBanner('🕳️ 11 000 КМ: ВХОД В ЧЁРНУЮ ДЫРУ!', 'Вы перенеслись в Зелёное Измерение Пришельцев!');
+                            spawnAlienUFO();
+                            spawnAlienUFO();
+                        } else if (state.altitude >= 10000 && state.altitude < 11000) {
+                            sound.playZoneUp();
+                            showBanner('🌌 10 000 КМ: ГОЛУБАЯ ГАЛАКТИКА!', 'Впереди на 11 000 км видна Чёрная Дыра!');
+                        } else {
+                            sound.playZoneUp();
+                            showBanner('НОВАЯ КОСМИЧЕСКАЯ ЗОНА!', ZONES[newZoneIdx].name);
+                        }
+                    } else {
+                        if (state.altitude < 10800) state.passedBlackHoleUp = false;
+                        if (state.altitude < 50800) state.passedPortal51kUp = false;
+                        if (state.altitude < 9800000) state.reachedSkyCitiesUp = false;
+                    }
+                }
+
+                state.galaxyAngle += dt * 0.45;
+                state.blackHoleAngle -= dt * 1.9;
+                state.portal50kAngle += dt * 2.2;
+                state.portalFlashAlpha = Math.max(0, state.portalFlashAlpha - dt * 1.15);
+
+                let visualSpeed = 0;
+                if (state.velocity > 0.05) {
+                    visualSpeed = Math.min(28, 3 + Math.log10(state.velocity + 1) * 3.2);
+                } else if (state.velocity < -0.05 && state.altitude > 0) {
+                    visualSpeed = -Math.min(22, 1.5 + Math.log10(Math.abs(state.velocity) + 1) * 2.8);
+                }
+
+                // Спавн объектов в зависимости от высоты
+                if (Math.abs(state.velocity) > 1 && state.altitude > 1 && Math.random() < 0.065) {
+                    spawnDiamond();
+                }
+                if (Math.abs(state.velocity) > 2 && state.altitude > 2 && Math.random() < 0.025) {
+                    spawnBgObject();
+                }
+                if (state.altitude >= 11000 && state.altitude < 50000) {
+                    if (alienShips.length < 4 && Math.random() < 0.025) spawnAlienUFO();
+                    if (dimensionRifts.length < 5 && Math.random() < 0.03) spawnDimensionRift();
+                }
+                if (state.altitude >= 51000 && state.altitude < 10000000) {
+                    if (nightmareEntities.length < 5 && Math.random() < 0.032) spawnNightmareEntity();
+                    if (monochromeBlocks.length < 7 && Math.random() < 0.04) spawnMonochromeBlock();
+                }
+                if (state.altitude >= 10000000) {
+                    if (cloudCities.length < 3 && Math.random() < 0.024) spawnCloudCity();
+                }
+
+                if (Math.abs(visualSpeed) > 11 && Math.random() < 0.45) {
+                    const isFalling = visualSpeed < 0;
+                    speedLines.push({
+                        x: Math.random() * width,
+                        y: isFalling ? height + 50 : -50,
+                        len: Math.random() * 90 + 50,
+                        speed: visualSpeed * 2.4,
+                        alpha: Math.random() * 0.35 + 0.15
+                    });
+                }
+
+                // ---------------- ОТРИСОВКА КАДРА ----------------
+                ctx.save();
+
+                if (state.cameraShake > 0.2) {
+                    ctx.translate(
+                        (Math.random() - 0.5) * state.cameraShake,
+                        (Math.random() - 0.5) * state.cameraShake
+                    );
+                }
+
+                const zone = ZONES[state.currentZoneIndex] || ZONES[0];
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+                skyGrad.addColorStop(0, zone.skyTop);
+                skyGrad.addColorStop(1, zone.skyBottom);
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, width, height);
+
+                // Небесные лучи света в зоне Небесных Городов (10+ млн км)
+                if (state.altitude >= 10000000 && state.altitude < 1000000000) {
+                    ctx.save();
+                    skyRays.forEach(function (ray) {
+                        const rx = width * ray.xRatio + Math.sin(timeSec * 0.7 + ray.sway) * 28;
+                        const rayGrad = ctx.createLinearGradient(rx, 0, rx + 40, height);
+                        rayGrad.addColorStop(0, 'rgba(254, 249, 195, 0.24)');
+                        rayGrad.addColorStop(0.6, 'rgba(224, 242, 254, 0.09)');
+                        rayGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                        ctx.fillStyle = rayGrad;
+                        ctx.beginPath();
+                        ctx.moveTo(rx - ray.width * 0.4, 0);
+                        ctx.lineTo(rx + ray.width * 0.4, 0);
+                        ctx.lineTo(rx + ray.width * 1.35, height);
+                        ctx.lineTo(rx - ray.width * 0.85, height);
+                        ctx.closePath();
+                        ctx.fill();
+                    });
+                    ctx.restore();
+                }
+
+                // Звёзды
+                stars.forEach(function (s) {
+                    s.y += visualSpeed * s.speedMult * 1.4;
+                    s.twinkle += dt * 3;
+                    if (s.y > height) {
+                        s.y = 0;
+                        s.x = Math.random() * width;
+                    } else if (s.y < 0) {
+                        s.y = height;
+                        s.x = Math.random() * width;
+                    }
+                    const alpha = zone.starAlpha * (0.5 + 0.5 * Math.sin(s.twinkle));
+                    if (state.altitude >= 10000000 && state.altitude < 1000000000) {
+                        ctx.fillStyle = s.speedMult > 0.65
+                            ? 'rgba(254, 240, 138, ' + alpha + ')'
+                            : 'rgba(255, 255, 255, ' + alpha + ')';
+                    } else if (state.altitude >= 51000) {
+                        ctx.fillStyle = s.speedMult > 0.6
+                            ? 'rgba(244, 114, 182, ' + alpha + ')'
+                            : 'rgba(255, 255, 255, ' + alpha + ')';
+                    } else if (state.altitude >= 11000) {
+                        ctx.fillStyle = s.speedMult > 0.65
+                            ? 'rgba(110, 231, 183, ' + alpha + ')'
+                            : 'rgba(253, 224, 71, ' + (alpha * 0.9) + ')';
+                    } else {
+                        ctx.fillStyle = 'rgba(255, 255, 255, ' + alpha + ')';
+                    }
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // 10 000 км: Голубая Галактика
+                if (state.altitude >= 9200 && state.altitude <= 11050) {
+                    const p10 = Math.min(1, (state.altitude - 9200) / 800);
+                    const fade10 = state.altitude > 10500 ? Math.max(0, 1 - (state.altitude - 10500) / 550) : 1;
+                    ctx.save();
+                    ctx.globalAlpha = p10 * fade10;
+                    drawBlueGalaxy(
+                        width * 0.5,
+                        height * 0.28 + (1 - p10) * 140,
+                        Math.min(width, height) * (0.28 + p10 * 0.14),
+                        state.galaxyAngle
+                    );
+                    ctx.restore();
+                }
+
+                // 11 000 км: Чёрная Дыра
+                if (state.altitude >= 10400 && state.altitude <= 11250) {
+                    const p11 = Math.min(1, (state.altitude - 10400) / 600);
+                    const fade11 = state.altitude > 11000 ? Math.max(0, 1 - (state.altitude - 11000) / 250) : 1;
+                    ctx.save();
+                    ctx.globalAlpha = p11 * fade11;
+                    drawBlackHole(
+                        width * 0.5,
+                        height * 0.34 + (1 - p11) * 90,
+                        Math.min(width, height) * (0.14 + p11 * 0.16),
+                        state.blackHoleAngle
+                    );
+                    ctx.restore();
+                }
+
+                // 50 000 км: Астральный Портал
+                if (state.altitude >= 49200 && state.altitude <= 51250) {
+                    const p50 = Math.min(1, (state.altitude - 49200) / 800);
+                    const fade51 = state.altitude > 51000 ? Math.max(0, 1 - (state.altitude - 51000) / 250) : 1;
+                    ctx.save();
+                    ctx.globalAlpha = p50 * fade51;
+                    drawPortal50k(
+                        width * 0.5,
+                        height * 0.32 + (1 - p50) * 110,
+                        Math.min(width, height) * (0.18 + p50 * 0.18),
+                        state.portal50kAngle
+                    );
+                    ctx.restore();
+                }
+
+                // Чёрно-белые и розовые геометрические осколки (51 000+ км)
+                for (let i = monochromeBlocks.length - 1; i >= 0; i--) {
+                    const mb = monochromeBlocks[i];
+                    mb.y += visualSpeed * 0.85;
+                    mb.rot += mb.rotSpeed * dt;
+
+                    ctx.save();
+                    ctx.translate(mb.x, mb.y);
+                    ctx.rotate(mb.rot);
+                    if (mb.styleType === 0) {
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(-mb.size * 0.5, -mb.size * 0.5, mb.size, mb.size);
+                    } else if (mb.styleType === 1) {
+                        ctx.fillStyle = 'rgba(9, 9, 11, 0.75)';
+                        ctx.strokeStyle = 'rgba(244, 114, 182, 0.75)';
+                        ctx.lineWidth = 2;
+                        ctx.fillRect(-mb.size * 0.5, -mb.size * 0.5, mb.size, mb.size);
+                        ctx.strokeRect(-mb.size * 0.5, -mb.size * 0.5, mb.size, mb.size);
+                    } else {
+                        ctx.fillStyle = 'rgba(236, 72, 153, 0.25)';
+                        ctx.beginPath();
+                        ctx.arc(0, 0, mb.size * 0.5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+
+                    if (mb.y > height + 100 || mb.y < -120 || state.altitude < 50900 || state.altitude >= 10000000) {
+                        monochromeBlocks.splice(i, 1);
+                    }
+                }
+
+                // Разломы Зелёного Измерения (11 000 - 50 000 км)
+                for (let i = dimensionRifts.length - 1; i >= 0; i--) {
+                    const rift = dimensionRifts[i];
+                    rift.y += visualSpeed * 0.8;
+                    rift.pulse += dt * 4;
+
+                    ctx.save();
+                    ctx.translate(rift.x, rift.y);
+                    ctx.rotate(rift.angle);
+                    const scaleP = 1 + Math.sin(rift.pulse) * 0.12;
+                    ctx.scale(scaleP, scaleP);
+
+                    const rGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, rift.rx);
+                    rGrad.addColorStop(0, 'rgba(187, 247, 208, 0.75)');
+                    rGrad.addColorStop(0.5, 'rgba(16, 185, 129, 0.35)');
+                    rGrad.addColorStop(1, 'rgba(6, 78, 59, 0)');
+                    ctx.fillStyle = rGrad;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, rift.rx, rift.ry, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.strokeStyle = 'rgba(110, 231, 183, 0.7)';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                    ctx.restore();
+
+                    if (rift.y > height + 120 || rift.y < -130 || state.altitude < 10900 || state.altitude >= 50000) {
+                        dimensionRifts.splice(i, 1);
+                    }
+                }
+
+                // Фоновые космические объекты
+                for (let i = bgBodies.length - 1; i >= 0; i--) {
+                    const b = bgBodies[i];
+                    b.y += visualSpeed * b.speedFactor;
+                    ctx.save();
+                    ctx.globalAlpha = 0.55;
+                    ctx.font = b.size + 'px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(b.emoji, b.x, b.y);
+                    ctx.restore();
+
+                    if (b.y > height + 80 || b.y < -100) {
+                        bgBodies.splice(i, 1);
+                    }
+                }
+
+                // Линии гиперскорости
+                for (let i = speedLines.length - 1; i >= 0; i--) {
+                    const l = speedLines[i];
+                    l.y += l.speed;
+                    ctx.strokeStyle = state.altitude >= 51000
+                        ? 'rgba(244, 114, 182, ' + l.alpha + ')'
+                        : (state.altitude >= 11000
+                            ? 'rgba(110, 231, 183, ' + l.alpha + ')'
+                            : 'rgba(186, 230, 253, ' + l.alpha + ')');
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(l.x, l.y);
+                    ctx.lineTo(l.x, l.y + (l.speed >= 0 ? l.len : -l.len));
+                    ctx.stroke();
+
+                    if (l.y > height + 120 || l.y < -140) {
+                        speedLines.splice(i, 1);
+                    }
+                }
+
+                // Стартовая площадка на Земле
+                if (state.altitude < 15) {
+                    const groundY = height * 0.72 + state.altitude * 45;
+                    ctx.fillStyle = '#065f46';
+                    ctx.fillRect(0, groundY, width, height - groundY + 100);
+
+                    ctx.fillStyle = '#10b981';
+                    ctx.fillRect(0, groundY, width, 12);
+
+                    ctx.fillStyle = '#334155';
+                    ctx.fillRect(width * 0.5 - 70, groundY - 8, 140, 14);
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.fillRect(width * 0.5 - 60, groundY - 8, 20, 6);
+                    ctx.fillRect(width * 0.5 + 40, groundY - 8, 20, 6);
+                }
+
+                const rocketX = state.rocketX;
+                const rocketY = height * 0.60;
+
+                // Пришельцы в НЛО (11 000 - 50 000 км)
+                for (let i = alienShips.length - 1; i >= 0; i--) {
+                    const ufo = alienShips[i];
+                    ufo.x += ufo.vx * dt;
+                    ufo.bobPhase += dt * 3.2;
+
+                    drawAlienUFO(ufo, timeSec);
+
+                    const distToRocket = Math.hypot(rocketX - ufo.x, rocketY - ufo.y);
+                    if (!ufo.greeted && distToRocket < 105 * rocket.scale) {
+                        ufo.greeted = true;
+                        const alienBonus = Math.max(25, Math.round(18 * zone.diamondMult * 0.4));
+                        state.diamonds += alienBonus;
+                        sound.playAlienGreet();
+
+                        floatingTexts.push({
+                            x: ufo.x,
+                            y: ufo.y - 26,
+                            text: '👽 Привет! +' + formatNumber(alienBonus) + ' 💎',
+                            alpha: 1.3,
+                            color: '#4ade80'
+                        });
+                    }
+
+                    if (ufo.x < -130 || ufo.x > width + 130 || state.altitude < 10900 || state.altitude >= 50000) {
+                        alienShips.splice(i, 1);
+                    }
+                }
+
+                // Лысые гоблины-монстры с круглой головой, призраки и чудовища (51 000+ км)
+                for (let i = nightmareEntities.length - 1; i >= 0; i--) {
+                    const ent = nightmareEntities[i];
+                    ent.y += visualSpeed * 0.88;
+                    ent.x += ent.vx * dt;
+                    ent.phase += dt * 3.6;
+
+                    if (ent.x < 55 || ent.x > width - 55) {
+                        ent.vx *= -1;
+                    }
+
+                    drawNightmareEntity(ent, timeSec, rocketX, rocketY);
+
+                    const distToRocket = Math.hypot(rocketX - ent.x, rocketY - ent.y);
+                    if (!ent.rewarded && distToRocket < 115 * rocket.scale) {
+                        ent.rewarded = true;
+                        const fearBonus = Math.max(90, Math.round(70 * zone.diamondMult * 0.35));
+                        state.diamonds += fearBonus;
+                        sound.playMonsterRoar();
+
+                        const label = ent.kind === 'goblin' ? '👹 Лысый Гоблин!' : (ent.kind === 'ghost' ? '👻 Призрак!' : '👾 Чудовище!');
+                        floatingTexts.push({
+                            x: ent.x,
+                            y: ent.y - 32,
+                            text: label + ' +' + formatNumber(fearBonus) + ' 💎',
+                            alpha: 1.4,
+                            color: '#f472b6'
+                        });
+                    }
+
+                    if (ent.y > height + 130 || ent.y < -150 || state.altitude < 50900 || state.altitude >= 10000000) {
+                        nightmareEntities.splice(i, 1);
+                    }
+                }
+
+                // Большие современные города на облаках и жители новой расы (10+ млн км)
+                for (let i = cloudCities.length - 1; i >= 0; i--) {
+                    const city = cloudCities[i];
+                    city.y += visualSpeed * 0.72;
+                    city.x += city.vx * dt;
+                    city.bobPhase += dt * 2.1;
+
+                    if (city.x < 115 || city.x > width - 115) {
+                        city.vx *= -1;
+                    }
+
+                    drawCloudCity(city, timeSec, rocketX, rocketY);
+
+                    const distToCity = Math.hypot(rocketX - city.x, rocketY - city.y);
+                    if (!city.greeted && distToCity < 155 * Math.max(0.85, rocket.scale * 0.75)) {
+                        city.greeted = true;
+                        const skyBonus = Math.max(500, Math.round(280 * zone.diamondMult * 0.35));
+                        state.diamonds += skyBonus;
+                        sound.playSkyCityHarmony();
+
+                        floatingTexts.push({
+                            x: city.x,
+                            y: city.y - 68,
+                            text: '🏙️ Привет с Облаков! +' + formatNumber(skyBonus) + ' 💎',
+                            alpha: 1.5,
+                            color: '#fef08a'
+                        });
+                    }
+
+                    if (city.y > height + 180 || city.y < -210 || state.altitude < 9900000) {
+                        cloudCities.splice(i, 1);
+                    }
+                }
+
+                // Алмазы
+                const magnetRadius = (65 + state.magnetLevel * 45) * rocket.scale;
+                const collectRadius = 48 * rocket.scale;
+
+                for (let i = diamonds.length - 1; i >= 0; i--) {
+                    const d = diamonds[i];
+                    d.y += visualSpeed * 1.35 + (visualSpeed >= 0 ? 2 : -1);
+                    d.x += d.vx;
+                    d.pulse += dt * 5;
+
+                    const dx = rocketX - d.x;
+                    const dy = rocketY - d.y;
+                    const dist = Math.hypot(dx, dy);
+
+                    if (dist < magnetRadius && dist > 0.1) {
+                        const pull = 10 + state.magnetLevel * 3;
+                        d.x += (dx / dist) * pull;
+                        d.y += (dy / dist) * pull;
+                    }
+
+                    if (dist < collectRadius) {
+                        state.diamonds += d.value;
+                        sound.playDiamond(d.type);
+
+                        floatingTexts.push({
+                            x: d.x,
+                            y: d.y,
+                            text: '+' + formatNumber(d.value) + ' 💎',
+                            alpha: 1,
+                            color: d.type === 'gold' ? '#fde047' : '#7dd3fc'
+                        });
+
+                        diamonds.splice(i, 1);
+                        continue;
+                    }
+
+                    drawDiamond(d);
+
+                    if (d.y > height + 80 || d.y < -120) {
+                        diamonds.splice(i, 1);
+                    }
+                }
+
+                // Ракета игрока
+                const flamePower = Math.max(state.thrustBoost, state.velocity > 0.2 ? 0.35 : 0);
+                drawRocket(rocketX, rocketY, rocket, flamePower);
+
+                // Частицы
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    if (p.type === 'ring') {
+                        p.radius += (p.maxRadius - p.radius) * 0.18;
+                        p.alpha -= dt * 2.2;
+                        ctx.strokeStyle = p.color;
+                        ctx.globalAlpha = Math.max(0, p.alpha);
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.globalAlpha = 1;
+                    } else if (p.type === 'spark') {
+                        p.x += p.vx;
+                        p.y += p.vy;
+                        p.alpha -= dt * 2.5;
+                        ctx.fillStyle = p.color;
+                        ctx.globalAlpha = Math.max(0, p.alpha);
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.globalAlpha = 1;
+                    } else if (p.type === 'smoke') {
+                        p.x += p.vx;
+                        p.y += p.vy;
+                        p.vx *= 0.95;
+                        p.size += dt * 18;
+                        p.alpha -= dt * 1.15;
+                        ctx.fillStyle = p.color;
+                        ctx.globalAlpha = Math.max(0, p.alpha);
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.globalAlpha = 1;
+                    }
+
+                    if (p.alpha <= 0) {
+                        particles.splice(i, 1);
+                    }
+                }
+
+                // Всплывающие очки
+                for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                    const ft = floatingTexts[i];
+                    ft.y -= 55 * dt;
+                    ft.alpha -= dt * 1.2;
+
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, ft.alpha);
+                    ctx.font = '800 16px Montserrat, sans-serif';
+                    ctx.fillStyle = ft.color;
+                    ctx.textAlign = 'center';
+                    ctx.fillText(ft.text, ft.x, ft.y);
+                    ctx.restore();
+
+                    if (ft.alpha <= 0) {
+                        floatingTexts.splice(i, 1);
+                    }
+                }
+
+                // Вспышки переходов между измерениями
+                if (state.portalFlashAlpha > 0.01) {
+                    const flashGrad = ctx.createRadialGradient(
+                        width * 0.5, height * 0.5, 10,
+                        width * 0.5, height * 0.5, Math.max(width, height) * 0.8
+                    );
+                    if (state.portalFlashMode === 'skycity') {
+                        flashGrad.addColorStop(0, 'rgba(255, 255, 255, ' + state.portalFlashAlpha + ')');
+                        flashGrad.addColorStop(0.5, 'rgba(254, 240, 138, ' + (state.portalFlashAlpha * 0.9) + ')');
+                        flashGrad.addColorStop(1, 'rgba(56, 189, 248, ' + (state.portalFlashAlpha * 0.75) + ')');
+                    } else if (state.portalFlashMode === 'pinkbw') {
+                        flashGrad.addColorStop(0, 'rgba(255, 255, 255, ' + state.portalFlashAlpha + ')');
+                        flashGrad.addColorStop(0.5, 'rgba(244, 114, 182, ' + (state.portalFlashAlpha * 0.9) + ')');
+                        flashGrad.addColorStop(1, 'rgba(9, 9, 11, ' + (state.portalFlashAlpha * 0.8) + ')');
+                    } else {
+                        flashGrad.addColorStop(0, 'rgba(255, 255, 255, ' + state.portalFlashAlpha + ')');
+                        flashGrad.addColorStop(0.5, 'rgba(52, 211, 153, ' + (state.portalFlashAlpha * 0.85) + ')');
+                        flashGrad.addColorStop(1, 'rgba(126, 34, 206, ' + (state.portalFlashAlpha * 0.6) + ')');
+                    }
+                    ctx.fillStyle = flashGrad;
+                    ctx.fillRect(0, 0, width, height);
+                }
+
+                ctx.restore();
+
+                updateHUD();
+
+                saveTimer += dt;
+                if (saveTimer >= 5) {
+                    saveTimer = 0;
+                    saveGame();
+                }
+
+                requestAnimationFrame(gameLoop);
+            }
+
+            // Запуск интерфейса и игрового цикла
+            updateHUD();
+            requestAnimationFrame(gameLoop);
+        })();
+    </script>
+</body>
+</html>

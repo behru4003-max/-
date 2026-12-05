@@ -1,0 +1,6 @@
+{
+  "name": "Ракета",
+  "description": "Космический кликер о полёте ракеты за пределы Мегагалактики с 9 зонами, 6 ракетами и улучшениями",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
